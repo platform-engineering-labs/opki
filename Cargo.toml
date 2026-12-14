@@ -1,0 +1,23 @@
+[package]
+name = "opki"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "opki"
+path = "src/lib.rs"
+
+[[bin]]
+name = "opki"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+# Everything only the `opki` binary needs. Library consumers can opt out with
+# `default-features = false` and not pull in clap et al.
+cli = ["dep:clap", "dep:tracing-subscriber"]
+
+[dependencies]
+clap = { version = "4", features = ["derive", "env"], optional = true }
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"], optional = true }
