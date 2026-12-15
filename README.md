@@ -229,3 +229,7 @@ The test vectors are generated from the same cases the tests run. After changing
 cargo test --test verify -- --ignored regenerate_vectors
 cargo test --test dns -- --ignored regenerate_vectors
 ```
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
