@@ -442,9 +442,9 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
   trusted the `AD` bit from 1.1.1.1 / 8.8.8.8 over plain UDP, which an on-path attacker can forge; opki
   does not.
 - **The resolver opki asks is only a transport.** Validating locally needs the raw DNSSEC records
-  (RRSIG, DNSKEY, DS, NSEC/NSEC3) and working TCP for large answers. Many networks' resolvers (home
-  routers, VPN and corporate forwarders) drop those records, truncate without TCP, or ignore the DNSSEC
-  flag, so validation through them fails for every name. opki therefore picks its upstream like this:
+  (RRSIG, DNSKEY, DS, NSEC/NSEC3) and working TCP for large answers. A resolver that drops those
+  records, truncates without offering TCP, or ignores the DNSSEC flag makes validation through it fail
+  for every name. opki therefore picks its upstream like this:
   1. Probe the system-configured resolvers once: fetch the root `DNSKEY` set and validate it against the
      built-in trust anchor.
   2. If the probe passes, use them.
@@ -452,10 +452,11 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
      `8.8.8.8`, `8.8.4.4` and their IPv6 addresses, over UDP and TCP.
   4. If a lookup through the system resolvers later fails for a transport or validation reason, it is
      retried once through the fallback before the failure is reported. If the fallback then answers,
-     the fallback is asked first for the rest of the process, so the wait is paid once. (Seen on
-     GitHub's runners: the system resolver passes the probe but times out on large answers.)
+     the fallback is asked first for the rest of the process, so the wait is paid once.
   5. One attempt at a query may take two seconds. A healthy validated lookup takes well under that
      even with nothing cached; a longer wait only delays moving to the other upstream.
+  6. Upstreams are asked one at a time, and an answer truncated over UDP is fetched again over TCP.
+     DNSSEC answers are often too large for a datagram, so this path is the common one, not a corner.
 
   Falling back does not weaken anything: the fallback's answers are validated exactly like any other,
   and its `AD` bit is ignored. What it costs is that the lookup names become visible to that provider,
@@ -733,8 +734,8 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - **v1 issues signing leaves only**, on a plain X.509 chain that other X.509 software can consume. Other
   leaf profiles are added later as new profiles, not by loosening this one.
 - **Local DNSSEC validation**, with proven absence, as above.
-- **Public resolvers as a fallback transport.** Local resolvers that break DNSSEC are common enough that
-  failing on them would make opki unusable on many networks, and trusting their `AD` bit instead would
+- **Public resolvers as a fallback transport.** A local resolver that breaks DNSSEC would otherwise make
+  opki unusable on its network, and trusting its `AD` bit instead would
   give up the security the design rests on. Falling back to resolvers that pass the records through,
   while still validating locally, keeps both. System resolvers are tried first so that split-horizon and
   private setups keep working where they can.
@@ -803,10 +804,15 @@ What opki is built on, and what building it showed that is not obvious from the 
   upstream resolver is only a transport.
 - Negative answers carry no TTL in the resolver's result; a proven absence takes its lifetime from the
   SOA in the authority section.
-- A broken local resolver is the normal case, not the exception. Through a home router and a VPN
-  forwarder, every validated lookup failed (truncated answers with no TCP). GitHub's hosted runners pass
-  the probe and then time out on large answers. Both are what the probe, the fallback, the per-lookup
-  retry and the demotion in "DNS lookup rules" are for.
+- **Upstreams have to be asked one at a time.** `hickory-resolver` asks two servers at once by default.
+  When both truncate over UDP, it takes the second server's truncated UDP answer for the result of the
+  first one's TCP retry and gives up, so every answer too large for a datagram fails. For a while this
+  looked like broken local resolvers: on the development machine (a VPN forwarder and a home router)
+  every validated lookup failed, and the same resolvers turned out to answer correctly over TCP. opki
+  sets the concurrency to one, after which those resolvers validate everything with no fallback.
+- The probe, the fallback, the per-lookup retry and the demotion in "DNS lookup rules" remain, for
+  resolvers that really do drop DNSSEC records. None has been observed yet; the cases that prompted
+  them were the concurrency problem above.
 - `hickory-proto` needs `critical-section` with its `std` feature enabled by the final crate, or linking
   fails. The `dns` feature carries that dependency for this reason alone.
 

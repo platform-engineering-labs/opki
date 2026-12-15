@@ -193,7 +193,7 @@ shows the whole API; [Design.md](Design.md#library-api) explains why it has the 
 opki validates DNSSEC itself, down from the root trust anchor. It does not trust a resolver's word that
 an answer was validated.
 
-Many local resolvers (home routers, VPN and corporate forwarders) drop the records that validation
+Some resolvers (home routers, VPN and corporate forwarders among them) drop the records that validation
 needs. opki checks the system's resolvers once and, if they cannot pass DNSSEC data through, falls back
 to public ones (`1.1.1.1`, `8.8.8.8`). The fallback only carries the queries; the answers are validated
 the same way. Because it makes lookup names visible to those providers, it can be turned off

@@ -128,6 +128,10 @@ fn build(
     let opts: &mut ResolverOpts = builder.options_mut();
     opts.validate = true;
     opts.timeout = timeout;
+    // One upstream at a time. Asked two at once, hickory mistakes the second server's
+    // truncated UDP answer for the result of the first one's TCP retry and gives up, so
+    // any answer too large for a datagram fails. DNSSEC answers often are.
+    opts.num_concurrent_reqs = 1;
     // names are always fully qualified; never apply search domains or the hosts file
     opts.ndots = 0;
     builder.build().map_err(|e| Error::Lookup(e.to_string()))
