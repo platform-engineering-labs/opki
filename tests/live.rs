@@ -86,10 +86,23 @@ async fn explicit_upstreams_and_no_fallback() {
 
     // with the fallback off, the outcome depends on whether the local resolver can do DNSSEC
     let strict = Resolver::builder().no_fallback().build().unwrap();
+    let small = format!("does-not-exist._opki.{ZONE}");
     match strict.upstream().await {
-        Upstream::System => assert!(strict.txt("cloudflare.com").await.is_ok()),
+        Upstream::System => {
+            // passing the probe means small validated answers work. A large one may still fail
+            // through a local resolver (it needs TCP); that is what the per-lookup retry through
+            // the fallback is for, and here the fallback is off, so only report it.
+            assert!(matches!(
+                strict.txt(&small).await.unwrap(),
+                TxtAnswer::Absent { .. }
+            ));
+            println!(
+                "large answer through the system resolver: {:?}",
+                strict.txt("cloudflare.com").await.map(|_| "ok")
+            );
+        }
         _ => assert_eq!(
-            strict.txt("cloudflare.com").await.unwrap_err().code(),
+            strict.txt(&small).await.unwrap_err().code(),
             "resolver-no-dnssec"
         ),
     }

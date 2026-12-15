@@ -27,7 +27,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: DNS only (no credentials)
-        run: cargo test --test live -- --ignored --skip route53
+        run: cargo test --test live -- --ignored --skip route53 --nocapture
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
