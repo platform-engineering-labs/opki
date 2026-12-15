@@ -524,7 +524,10 @@ impl Certificate {
 
 // authoring
 pub mod ca {
-    pub struct Params { pub name: String, pub validity: Duration /* default per role */ }
+    pub struct Params { pub name: Option<String>,             // required, except from a Request
+                        pub validity: Option<Duration>,       // default per role
+                        pub not_before: Option<OffsetDateTime> }   // default now
+                            // Params::named("release").validity(d).not_before(t)
     pub fn root(domain: &Domain, key: &dyn SigningKey, p: Params) -> Result<Certificate>;
     pub fn issuer(root: &Certificate, root_key: &dyn SigningKey,
                   subject_public_key_der: &[u8], p: Params) -> Result<Certificate>;
@@ -573,8 +576,10 @@ pub fn verify_digest(digest: Digest, envelope: &Envelope, publisher: &Domain,   
 // dns: record encoding (always available)
 pub mod dns {
     pub struct TxtRrset { pub name: String, pub ttl: u32, pub values: Vec<String> }
+    pub fn opki_name(domain: &Domain) -> String;                        // _opki.<domain>
+    pub fn cert_name(authority: &Domain, key_id: &KeyId) -> String;     // <short-id>._opki.<authority>
     pub fn desired_records(authority: &Domain, certs: &[Certificate],   // certs name their own domain
-                           ttl: u32, max_value_len: usize) -> Vec<TxtRrset>;
+                           ttl: u32, max_value_len: usize) -> Result<Vec<TxtRrset>>;
     pub fn delegate_record(domain: &Domain, authority: &Domain, ttl: u32) -> TxtRrset;
     pub enum Published { Roots(BTreeSet<KeyId>), Delegate(Domain) }
     pub fn parse_published(domain: &Domain, rrset: &TxtRrset) -> Result<Published>;
@@ -601,14 +606,16 @@ pub mod dns {
         async fn list(&self, under: &str) -> Result<Vec<TxtRrset>>;   // every TXT RRset below a name
         async fn apply(&self, changes: &[Change]) -> Result<()>;
     }
-    pub async fn plan(backend: &dyn TxtBackend, authority: &Domain,
+    pub async fn plan(backend: &impl TxtBackend, authority: &Domain,
                       desired: &[TxtRrset]) -> Result<Vec<Change>>;
+    pub struct MemoryBackend;                       // an in-memory zone, for tests and dry runs
 
     // feature "route53"
     pub struct Route53;                             // Route53::new(aws_config, zone_id: Option<..>)
 }
 
 pub enum Error { /* one variant per verification step and per failure class; non_exhaustive */ }
+impl Error { pub fn code(&self) -> &'static str; }   // stable kebab-case name, e.g. "root-not-listed"
 ```
 
 Notes on the shape:
@@ -923,6 +930,18 @@ What each one showed, and what it means for the implementation:
 
 ## Test vectors
 
-`testdata/vectors/` holds keys, certificates, envelopes, TXT record sets and expected outcomes: one
-accept, plus one reject per verification step, per delegation rule and per malformed multi-part record.
-The Go port must pass the same set.
+`testdata/vectors/` holds the cases every implementation must agree on. The Go port must pass the same
+set.
+
+- `verify.json`: an array of verification cases. Each has a publisher, an artifact, an envelope exactly
+  as it would be read from a file, a trust snapshot, the verifier's clock and tolerances, and the
+  expected outcome: `"ok"` or the stable code of the error (`Error::code`). There is at least one
+  rejecting case for every step of the verification algorithm, and accepting cases for each algorithm,
+  a mixed-algorithm chain, a delegated authority, an expired signer, and a renewed one.
+- `records.json`: an array of record-parsing cases. Each gives the TXT values found at a name and
+  either the domain asked about (for an `_opki.<domain>` name) or the KeyId asked for (for a certificate
+  name), with the expected outcome and, when accepted, the roots, delegate or certificate read. It
+  covers every delegation rule and every way a multi-part record can be malformed.
+
+The file is generated from the same code that the tests run (`cargo test --test verify -- --ignored
+regenerate_vectors`), and a test fails if the committed copy no longer matches the cases in the code.

@@ -1,0 +1,482 @@
+[
+  {
+    "name": "one root",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "two roots",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
+      "v=opki1; k=root; id=66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3",
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "the same root twice counts once",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "whitespace around separators is optional",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1;k=root;id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
+      "  v = opki1 ;  k = root ;  id = 66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3 ; "
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3",
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "unknown tags are ignored",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; note=primary"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "other TXT records at the name are ignored",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=spf1 -all",
+      "some verification token",
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "records of an unknown version are ignored",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki2; k=root; id=whatever",
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "records of an unknown kind are ignored",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=policy; x=1",
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "ok",
+    "result": {
+      "roots": [
+        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      ]
+    }
+  },
+  {
+    "name": "a delegate record",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=formae-io.hosted.platform.engineering"
+    ],
+    "expect": "ok",
+    "result": {
+      "delegate": "formae-io.hosted.platform.engineering"
+    }
+  },
+  {
+    "name": "nothing of ours at the name",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=spf1 -all"
+    ],
+    "expect": "no-opki-records"
+  },
+  {
+    "name": "only records of an unknown version",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki2; k=root; id=x"
+    ],
+    "expect": "no-opki-records"
+  },
+  {
+    "name": "an empty record set",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [],
+    "expect": "no-opki-records"
+  },
+  {
+    "name": "two delegate records",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=a.example",
+      "v=opki1; k=delegate; d=b.example"
+    ],
+    "expect": "delegation"
+  },
+  {
+    "name": "a delegate record next to root records",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=a.example",
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+    ],
+    "expect": "delegation"
+  },
+  {
+    "name": "a delegate that is not a domain",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=not a domain"
+    ],
+    "expect": "delegation"
+  },
+  {
+    "name": "a delegate that is not normalised",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=Hosted.Example."
+    ],
+    "expect": "delegation"
+  },
+  {
+    "name": "a domain delegating to itself",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate; d=formae.io"
+    ],
+    "expect": "delegation"
+  },
+  {
+    "name": "a delegate record without a target",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=delegate"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a root record without an id",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a root record with a short id",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a root record with an uppercase id",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=D54FBE6D0DC71E57ECA02834334D397B9B0E9CB984F4DC30ADABF7306951DF97"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "an opki record without a kind",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; id=abc"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a tag given twice",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; id=66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a tag without a value",
+    "kind": "published",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; junk"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a certificate in one part",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "ok",
+    "result": {
+      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    }
+  },
+  {
+    "name": "a certificate in several parts",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "ok",
+    "result": {
+      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    }
+  },
+  {
+    "name": "parts in reverse order",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE"
+    ],
+    "expect": "ok",
+    "result": {
+      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    }
+  },
+  {
+    "name": "other records at the name are ignored",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
+      "v=spf1 -all",
+      "v=opki2; k=cert; p=1/1; c=AAAA",
+      "v=opki1; k=note; x=y"
+    ],
+    "expect": "ok",
+    "result": {
+      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    }
+  },
+  {
+    "name": "a different key than the one asked for",
+    "kind": "cert",
+    "subject": "7bf3bbb4d725b262407d808e8ca104a94f0bd03f0ef77f4cf605159ba131e45b",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "key-id-mismatch"
+  },
+  {
+    "name": "no certificate record at the name",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=spf1 -all"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "an empty record set at a certificate name",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [],
+    "expect": "record"
+  },
+  {
+    "name": "a missing part",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part given twice",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "parts that disagree about the total",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/5; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part numbered past the total",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=5/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
+      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
+      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part numbered zero",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=0/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part number with a leading zero",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=01/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part number that is not a number",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=one/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "more parts than any reader accepts",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/65; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part without a number",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "a part without content",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "content that is not base64",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=***"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "content that is not a certificate",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=AAAA"
+    ],
+    "expect": "certificate"
+  },
+  {
+    "name": "two certificates at one name",
+    "kind": "cert",
+    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "values": [
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQZBAI6vHoi3D0iAsUXEU9vzAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAAkPwnNsV7KPhuzDQ9cInKLn4kC7O0tkMhwv6/1XiR0Yo4GkMIGhMCsGA1UdIwQkMCKAIIpEj9xXIL25vcXlcIjNfwK9lTzSXgLDZy8i3L9d/TmsMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIHvzu7TXJbJiQH2AjoyhBKlPC9A/Dvd/TPYFFZuhMeRbMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAUyAhAsguKoUxmymwVevakOLVYZNVXeHRKyypxwWVTYFVg2c6iZMFnEW+NRXKArRTx69RwPr3V52aSZRMuzCsDQ=="
+    ],
+    "expect": "record"
+  }
+]
