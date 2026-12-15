@@ -30,3 +30,8 @@ pub use signer::Signer;
 pub use trust::DomainTrust;
 pub use verifier::{Verifier, VerifierBuilder};
 pub use verify::{Verified, VerifyPolicy, verify_digest};
+
+/// Compiles the examples in the README as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
