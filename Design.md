@@ -390,8 +390,8 @@ Any failure is a rejection with a specific error; there is no partial success.
 
 **Where the publisher comes from.** A signature does not name it, so the caller always supplies it. A
 consumer such as orbital takes it from the signed content itself (a manifest header's publisher field) or
-from its own configuration (a repository's publisher), uses it to look up trust, and passes it to
-`verify`. Verification then proves that a signer certified for that publisher signed these bytes. It does
+from its own configuration (a repository's publisher) and passes it to `Verifier::verify`, which uses it
+to look up trust. Verification then proves that a signer certified for that publisher signed these bytes. It does
 not decide whether that publisher is acceptable: checking it against what was wanted (the repository's
 configured publisher, the one the user asked for, an allow-list) is the consumer's job.
 
@@ -419,13 +419,69 @@ One crate, `opki`. Core code is synchronous and does no I/O. Anything touching t
 | Feature   | Adds                                             | Default |
 |-----------|--------------------------------------------------|---------|
 | (none)    | types, authoring, sign, verify, record encoding  | yes     |
-| `dns`     | DNSSEC-validating resolver                       | yes     |
+| `dns`     | DNSSEC-validating resolver, `Verifier`           | yes     |
 | `route53` | Route53 publishing backend                       | no      |
 | `cli`     | the `opki` binary (pulls in `dns`, `route53`, Pkl) | yes     |
+
+There are two levels. The **high-level API** is `Signer` and `Verifier`: bytes in, envelope out, and
+envelope plus publisher in, verdict out. It is what a consumer such as orbital calls. Everything below it
+is the **low-level API** it is built from, public for callers that need to hash, cache or resolve their
+own way.
+
+```rust
+// high level: sign
+let signer = opki::Signer::from_key_pem(&key_pem)?;
+let envelope = signer.sign(&artifact)?;                       // signed_at = now
+
+// high level: verify (feature "dns")
+let verifier = opki::Verifier::new()?;
+let verified = verifier.verify(&artifact, &envelope, &"formae.io".parse()?).await?;
+let valid = verifier.verify_any(&artifact, &envelopes, &publisher).await?;   // several signatures
+verifier.refresh(&publisher).await?;                          // pick up revocations now
+```
 
 Shape (names are the proposal; signatures abbreviated):
 
 ```rust
+// ---- high level ----
+
+pub struct Signer;          // holds a signing key and nothing else
+impl Signer {
+    pub fn new(key: impl SigningKey + 'static) -> Signer;
+    pub fn from_key_pem(pkcs8_pem: &str) -> Result<Signer>;
+    pub fn key_id(&self) -> KeyId;
+    pub fn sign(&self, artifact: &[u8]) -> Result<Envelope>;            // hashes, stamps now, signs
+    pub fn sign_reader(&self, artifact: impl Read) -> Result<Envelope>; // for large artifacts
+    pub fn sign_digest(&self, digest: Digest) -> Result<Envelope>;      // already hashed
+}
+
+// feature "dns"
+pub struct Verifier;        // resolver + in-memory trust cache + policy; cheap to clone, share one
+impl Verifier {
+    pub fn new() -> Result<Verifier>;               // system resolver config, default policy
+    pub fn builder() -> VerifierBuilder;            // .resolver(r) .max_clock_skew(d) .max_trust_age(d)
+                                                    // .trust(snapshot)  seed the cache (repeatable)
+                                                    // .offline()        never touch the network
+    pub async fn verify(&self, artifact: &[u8], envelope: &Envelope,
+                        publisher: &Domain) -> Result<Verified>;
+    pub async fn verify_reader(&self, artifact: impl Read, envelope: &Envelope,
+                               publisher: &Domain) -> Result<Verified>;
+    pub async fn verify_digest(&self, digest: Digest, envelope: &Envelope,
+                               publisher: &Domain) -> Result<Verified>;
+    // several signatures over one artifact: every envelope that verifies, in input order.
+    // Ok means at least one did; Err(Error::NoValidSignature) carries each envelope's failure.
+    pub async fn verify_any(&self, artifact: &[u8], envelopes: &[Envelope],
+                            publisher: &Domain) -> Result<Vec<Verified>>;
+    pub async fn verify_any_digest(&self, digest: Digest, envelopes: &[Envelope],
+                                   publisher: &Domain) -> Result<Vec<Verified>>;
+
+    pub fn trust(&self, publisher: &Domain) -> Option<DomainTrust>;   // what is cached, to persist
+    // re-resolve everything cached for a publisher now, dropping what is no longer published
+    pub async fn refresh(&self, publisher: &Domain) -> Result<DomainTrust>;
+}
+
+// ---- low level ----
+
 // identity
 pub struct Domain(/* normalised DNS name */);       // FromStr, Display, serde
 pub struct KeyId([u8; 32]);                         // FromStr/Display as hex, short(), serde
@@ -443,6 +499,9 @@ pub trait SigningKey {      // implemented by PrivateKey; later by KMS/HSM keys
 }
 pub struct Certificate;     // from_pem, from_der, to_pem, to_der, role(), key_id(), issuer_key_id(),
                             // domain(), name(), algorithm(), not_before(), not_after()
+impl Certificate {
+    pub fn matches_key(&self, key: &dyn SigningKey) -> bool;   // the certificate is for this key
+}
 
 // authoring
 pub mod ca {
@@ -465,10 +524,11 @@ pub mod ca {
                  not_after: OffsetDateTime) -> Result<Certificate>;   // for a root, parent is itself
 }
 
-// signing: needs only the key
+// signing: needs only the key; the caller supplies the time
 pub struct Digest([u8; 64]);                        // Digest::of(bytes), Digest::from_reader(r)
 pub struct Envelope { /* the JSON above */ }        // serde, to_json, from_json
-pub fn sign(digest: Digest, key: &dyn SigningKey, signed_at: OffsetDateTime) -> Result<Envelope>;
+pub fn sign_digest(digest: Digest, key: &dyn SigningKey,
+                   signed_at: OffsetDateTime) -> Result<Envelope>;
 
 // verifying
 pub struct DomainTrust {                            // serde: this is the cacheable snapshot
@@ -488,8 +548,8 @@ pub struct VerifyPolicy { pub now: OffsetDateTime,          // only for the futu
                           pub max_trust_age: Option<Duration> }   // None: honour expires_at
 pub struct Verified { pub publisher: Domain, pub signer: Certificate,
                       pub issuer: Certificate, pub root: Certificate, pub signed_at: OffsetDateTime }
-pub fn verify(digest: Digest, envelope: &Envelope, publisher: &Domain,
-              trust: &DomainTrust, policy: &VerifyPolicy) -> Result<Verified>;
+pub fn verify_digest(digest: Digest, envelope: &Envelope, publisher: &Domain,   // pure: no clock, no I/O
+                     trust: &DomainTrust, policy: &VerifyPolicy) -> Result<Verified>;
 
 // dns: record encoding (always available)
 pub mod dns {
@@ -506,7 +566,8 @@ pub mod dns {
     impl Resolver {
         pub async fn resolve_roots(&self, d: &Domain) -> Result<DomainTrust>;   // authority, roots
         pub async fn resolve_chain(&self, d: &Domain, signer: &KeyId) -> Result<DomainTrust>;
-    }                                               // both follow one delegation hop
+        pub async fn refresh(&self, trust: &DomainTrust) -> Result<DomainTrust>;   // same contents, re-read
+    }                                               // all follow one delegation hop
 
     // publishing
     pub enum Change { Upsert(TxtRrset), Delete { name: String } }
@@ -527,7 +588,31 @@ pub enum Error { /* one variant per verification step and per failure class; non
 
 Notes on the shape:
 
-- **Signing needs only a key.** The KeyId comes from the key, and the certificate is in DNS, so `sign`
+- **`Signer` and `Verifier` are the front door.** `Signer::sign` is `Digest::of`, the current time and
+  `sign_digest`. `Verifier::verify` hashes the artifact, takes the chain for `envelope.key_id` from its
+  cache or resolves it for the publisher (following delegation), merges it into the cache, and runs
+  `verify_digest` with the current time. It holds no state beyond that cache, so a long-lived `Verifier`
+  resolves each chain once per TTL. An expired cache entry is resolved again; with `.offline()` it is an
+  error instead.
+- **Several signatures: any valid one is enough.** orbital's manifests and metadata carry a list of
+  signatures and accept the content if at least one verifies. `verify_any` is that rule, so consumers do
+  not each write the loop: it hashes once, verifies every envelope against the same publisher, and
+  returns the ones that pass. A consumer that needs more (a threshold, a particular signer) applies it
+  to the returned list. Envelopes that fail are not an error as long as one passes.
+- **Refresh is how a revocation reaches a kept snapshot.** A snapshot is re-resolved on its own once it
+  expires; `refresh` does it on demand. It re-reads the delegate record, the root list and every
+  certificate in the snapshot. What is proven absent is dropped, along with any certificate left without
+  a chain to a listed root; what is renewed is replaced. A lookup that fails without proof of absence
+  fails the refresh and leaves the cache as it was. On an offline `Verifier` it is an error.
+- **`matches_key` guards against mismatched files.** The `ca` functions that take a certificate and its
+  key (`issuer`, `signer`, the `_from_request` pair, `renew`) return an error when they do not match,
+  instead of issuing a certificate whose AKI points at the wrong key.
+- **The low-level functions are pure.** `sign_digest` and `verify_digest` take the time and the trust
+  snapshot as arguments, read no clock and do no I/O. That is what the test vectors exercise and what the
+  Go port has to match exactly. The high-level types add only hashing, the clock, resolution and caching.
+- **`Verifier` needs the `dns` feature.** Without it, verification is `verify_digest` over a snapshot the
+  caller obtained some other way.
+- **Signing needs only a key.** The KeyId comes from the key, and the certificate is in DNS, so signing
   takes no certificate.
 - **Backends work on whole RRsets**, because that is the unit providers (Route53 included) actually
   change. A backend states its per-value size limit; `desired_records` cuts certificates to fit.
@@ -536,10 +621,11 @@ Notes on the shape:
   `_opki.<authority>`, and produces upserts for what is missing or different and deletes for what should no
   longer be there, which is how a revocation reaches DNS. The CLI shows the plan before applying, and
   tests need no AWS.
-- **`DomainTrust` is the seam for consumers.** orbital's "trust store" becomes: resolve, merge into a
-  snapshot kept wherever the consumer likes, hand it to `verify`. Offline verification works for any
-  signer already in the snapshot.
-- **`SigningKey` is a trait** so a KMS or HSM key can be added without touching `ca` or `sign`.
+- **`DomainTrust` is the seam for persistence.** opki keeps no store on disk. A consumer that wants one
+  (orbital's "trust store") saves `Verifier::trust(publisher)` wherever it likes and seeds the next
+  `Verifier` with `.trust(snapshot)`. Offline verification works for any signer already in a seeded
+  snapshot.
+- **`SigningKey` is a trait** so a KMS or HSM key can be added without touching `ca` or `Signer`.
 - Route53 finds the hosted zone by longest-suffix match on the record name unless a zone id is given.
 
 ## CLI
@@ -599,12 +685,13 @@ opki cert show <file>                          role, domain, name, KeyId, algori
 opki csr <name> [--key <path>] [--alg <algorithm>] [-o <name>.csr.pem]
 
 opki sign <file> [--signer <name> | --key <path>] [-o <file>.opki.json]
-opki verify <file> [--sig <path>] --publisher <domain> [--trust <snapshot.json>]
+opki verify <file> [--sig <path> ...] --publisher <domain> [--trust <snapshot.json>]
 
 opki dns records                               print the TXT records to publish, zone-file style
 opki dns plan    [--backend route53] [--zone-id <id>]
 opki dns publish [--backend route53] [--zone-id <id>] [--yes]
 opki dns resolve <domain> [--key-id <id> ...] [-o <snapshot.json>] [--roots-pem <roots.pem>]
+opki dns refresh <snapshot.json>               re-resolve a saved snapshot in place
 opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] [--yes]]
 ```
 
@@ -630,7 +717,7 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   for rotation. `domain` is the name the certificates carry. `authority` is where they are published when
   that is somewhere else, which is the hosted case; it defaults to the domain.
 - `--alg` and `--validity` on any `ca` command override `opki.pkl` for that one certificate. Commands that
-  do not use the directory (`csr`, `sign --key`, `verify`, `dns resolve`, `dns delegate`) need no
+  do not use the directory (`csr`, `sign --key`, `verify`, `dns resolve`, `dns refresh`, `dns delegate`) need no
   `opki.pkl`.
 - `verify` looks the chain up in DNS unless `--trust` gives a snapshot (offline verification). It exits 0
   and prints who signed, or exits non-zero with the failed step.
@@ -645,6 +732,14 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - `dns delegate` is run by the delegating domain and needs no PKI directory. Without `--backend` it
   prints the record; with one it plans and applies like `dns publish`. It refuses if the name already
   holds root records.
+- `verify` with `--sig` given more than once succeeds if any of the signatures verifies, and prints each
+  one's result.
+- `sign --signer <name>` checks that the signer's key and certificate in the directory match before
+  signing, as does every `ca` command that loads a certificate with its key.
+- `dns refresh` updates a snapshot written by `dns resolve -o`: revoked certificates leave it, renewed
+  ones are replaced. It needs no PKI directory.
+- `sign` and `verify` are thin wrappers over the library's `Signer` and `Verifier`; `--trust` maps to a
+  seeded, offline `Verifier`.
 - Global: `--json` for machine-readable output; flags have `OPKI_*` env equivalents; `sign`/`verify`
   accept `-` for stdin.
 
@@ -700,7 +795,7 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - **v1 keys are unencrypted files.** Protecting the root key means keeping its file offline. Deferred:
   KMS/HSM-held keys (the `SigningKey` trait is the hook) and passphrase-encrypted PKCS#8.
 - **"Domain" in the distribution layer, "publisher" in the signing layer.** Records, lookup, snapshot and
-  certificates speak of domains, because they are not specific to signing. `verify` speaks of the
+  certificates speak of domains, because they are not specific to signing. Verification speaks of the
   publisher, which is the domain an artifact is checked against. Both are the same `Domain` type.
 - **A signature does not name a publisher**, matching orbital's signature action. The publisher is the
   verifier's input: it selects where trust is looked up, and the certificates found must name it. The tie
@@ -709,6 +804,9 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   with the pure-Rust `pklr` crate as appshuttle does, so no JVM or `pkl` binary is needed. Envelopes,
   snapshots stay JSON because programs, including the Go port, read and write them.
   Reading `opki.pkl` is part of the CLI, not the library: the library takes plain values.
+- **Two API levels.** `Signer` and `Verifier` cover the common case in one call each. The pure functions
+  beneath them stay public, so behaviour is specified and tested without a clock or a network, and so a
+  consumer with its own hashing, caching or resolver is not forced through the convenience layer.
 - **Own envelope rather than JWS/COSE/DSSE.** The format is a dozen lines of spec and trivially portable
   to Go; the standards bring header negotiation and canonicalisation questions that buy nothing here.
 - **Fixed three-tier chain.** The validator checks one known shape instead of doing general path building,

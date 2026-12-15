@@ -16,8 +16,10 @@ required-features = ["cli"]
 default = ["cli"]
 # Everything only the `opki` binary needs. Library consumers can opt out with
 # `default-features = false` and not pull in clap et al.
-cli = ["dep:clap", "dep:tracing-subscriber"]
+cli = ["dep:clap", "dep:tracing-subscriber", "dep:pklr"]
 
 [dependencies]
 clap = { version = "4", features = ["derive", "env"], optional = true }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"], optional = true }
+# Evaluates `opki.pkl`. Local files only: no HTTP client or package fetching.
+pklr = { version = "7.0.1", default-features = false, features = ["native-io", "miette-diagnostics"], optional = true }
