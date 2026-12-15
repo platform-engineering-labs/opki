@@ -83,10 +83,7 @@ impl ResolverBuilder {
                 .copied()
                 .map(NameServerConfig::udp_and_tcp)
                 .collect();
-            build(
-                TokioResolver::builder_with_config(config, TokioRuntimeProvider::default()),
-                self.timeout,
-            )
+            build(config, self.timeout)
         };
         if let Some(addrs) = &self.upstreams {
             if addrs.is_empty() {
@@ -101,9 +98,10 @@ impl ResolverBuilder {
             });
         }
         // an unreadable system configuration is treated like a resolver that failed the probe
-        let system = TokioResolver::builder_tokio()
+        let system = hickory_resolver::system_conf::read_system_conf()
             .ok()
-            .and_then(|b| build(b, self.timeout).ok());
+            .filter(|(config, _)| !config.name_servers.is_empty())
+            .and_then(|(config, _)| build(config, self.timeout).ok());
         let fallback = match &self.fallback {
             Some(addrs) if !addrs.is_empty() => Some(from_addrs(addrs)?),
             _ => None,
@@ -121,10 +119,15 @@ impl ResolverBuilder {
     }
 }
 
-fn build(
-    mut builder: hickory_resolver::ResolverBuilder<TokioRuntimeProvider>,
-    timeout: Duration,
-) -> Result<TokioResolver> {
+/// The UDP answer size advertised to resolvers reached over a network. Larger answers come
+/// back truncated and are fetched again over TCP, which avoids IP fragmentation.
+const NETWORK_PAYLOAD_LEN: u16 = 1232;
+/// The size advertised to resolvers on this machine, where nothing can fragment.
+const LOOPBACK_PAYLOAD_LEN: u16 = 4096;
+
+fn build(config: ResolverConfig, timeout: Duration) -> Result<TokioResolver> {
+    let loopback = config.name_servers.iter().all(|s| s.ip.is_loopback());
+    let mut builder = TokioResolver::builder_with_config(config, TokioRuntimeProvider::default());
     let opts: &mut ResolverOpts = builder.options_mut();
     opts.validate = true;
     opts.timeout = timeout;
@@ -132,6 +135,15 @@ fn build(
     // truncated UDP answer for the result of the first one's TCP retry and gives up, so
     // any answer too large for a datagram fails. DNSSEC answers often are.
     opts.num_concurrent_reqs = 1;
+    // hickory reads a UDP answer into a buffer of the size it advertised, so an answer
+    // larger than that is cut short, fails to parse and is waited on until the timeout,
+    // with no retry over TCP. A stub resolver on this machine (systemd-resolved, for one)
+    // ignores the advertised size and sends the whole answer, so give it room.
+    opts.edns_payload_len = if loopback {
+        LOOPBACK_PAYLOAD_LEN
+    } else {
+        NETWORK_PAYLOAD_LEN
+    };
     // names are always fully qualified; never apply search domains or the hosts file
     opts.ndots = 0;
     builder.build().map_err(|e| Error::Lookup(e.to_string()))

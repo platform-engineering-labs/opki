@@ -457,6 +457,8 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
      even with nothing cached; a longer wait only delays moving to the other upstream.
   6. Upstreams are asked one at a time, and an answer truncated over UDP is fetched again over TCP.
      DNSSEC answers are often too large for a datagram, so this path is the common one, not a corner.
+  7. The UDP answer size advertised is 1,232 bytes, so that larger answers arrive truncated and are
+     fetched over TCP instead of being fragmented; for resolvers on the same machine it is 4,096.
 
   Falling back does not weaken anything: the fallback's answers are validated exactly like any other,
   and its `AD` bit is ignored. What it costs is that the lookup names become visible to that provider,
@@ -810,11 +812,19 @@ What opki is built on, and what building it showed that is not obvious from the 
   looked like broken local resolvers: on the development machine (a VPN forwarder and a home router)
   every validated lookup failed, and the same resolvers turned out to answer correctly over TCP. opki
   sets the concurrency to one, after which those resolvers validate everything with no fallback.
+- **A resolver on the same machine is offered a larger UDP answer size.** `hickory-resolver` reads a
+  UDP answer into a buffer of the size it advertised (1,232 bytes by default). An answer larger than
+  that is cut short, fails to parse and is waited on until the timeout, with no retry over TCP because
+  nothing said "truncated". GitHub's hosted runners showed this: their stub resolver (systemd-resolved
+  on 127.0.0.53) ignores the advertised size and sent a 2,728-byte answer. opki advertises 4,096 bytes
+  when every configured resolver is a loopback address, where nothing can fragment, and keeps 1,232 for
+  resolvers reached over a network. After that the runner validates large answers through its own
+  resolver.
 - The probe, the fallback, the per-lookup retry and the demotion in "DNS lookup rules" are for resolvers
-  that really cannot be validated through. GitHub's hosted runners are one: their stub resolver passes
-  the probe, and has then timed out on a large answer and returned a denial without a usable proof.
-  With the fallback on, such a lookup is retried through the public resolvers and the system resolver
-  is demoted; with it off, the lookup fails.
+  that cannot be validated through at all. Both failures that prompted them turned out to be the two
+  library behaviours above, and no such resolver has been observed since. One loose end from a runner:
+  a single denial that did not validate through its stub resolver, not reproduced with a name nothing
+  had cached.
 - `hickory-proto` needs `critical-section` with its `std` feature enabled by the final crate, or linking
   fails. The `dns` feature carries that dependency for this reason alone.
 
