@@ -1,0 +1,41 @@
+# Changelog
+
+Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
+the version is 0.x, a minor release may change the API.
+
+## v0.1.0 - 2026-12-15
+
+The first release: public key distribution through DNS, as a Rust library and the `opki` command line.
+
+### Library
+
+- Keys and signatures in three algorithms: `ed25519` (the default), `ecdsa-p256` and `rsa-sha256`.
+- A three-tier X.509 hierarchy for a domain (root, issuer, signer) with a strict certificate profile,
+  authored with the `ca` module: from a key or from a PKCS #10 request, and renewed in place.
+- Detached signature envelopes that name only the signing key, and verification against a publisher:
+  `Signer` and `Verifier` for the common case, `sign_digest` and `verify_digest` as pure functions
+  beneath them.
+- Certificates, root lists and delegations as DNSSEC-signed TXT records, with multi-part certificate
+  records. Being published is what makes a certificate trusted; deleting its record revokes it.
+- Delegation, so that one party can host a PKI for another domain without being able to sign as it.
+- A resolver that validates DNSSEC itself, including proven absence, using the system's resolvers with
+  public ones as a fallback (`dns` feature).
+- `Verifier` caching, `verify_any` for several signatures, trust snapshots for offline verification, and
+  `refresh` to bring revocations into a stored snapshot.
+- Publishing through a provider backend, with Route 53 as the first (`route53` feature): compute the
+  records, plan the changes, apply them.
+- Stable error codes, shared with other implementations.
+
+### Command line
+
+- `opki ca` to create, renew, revoke and list the certificates of a PKI directory described by an
+  `opki.pkl`.
+- `opki csr` to request a certificate for a key that never leaves its holder.
+- `opki sign` and `opki verify`, online against DNS or offline against a saved snapshot.
+- `opki dns` to print, plan and publish records, resolve and refresh trust, and delegate a domain.
+- `--json` output on every command.
+
+### Also
+
+- Test vectors for other implementations in `testdata/vectors`.
+- Release binaries for Linux x86_64 and macOS arm64.
