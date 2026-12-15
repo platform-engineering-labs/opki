@@ -810,9 +810,11 @@ What opki is built on, and what building it showed that is not obvious from the 
   looked like broken local resolvers: on the development machine (a VPN forwarder and a home router)
   every validated lookup failed, and the same resolvers turned out to answer correctly over TCP. opki
   sets the concurrency to one, after which those resolvers validate everything with no fallback.
-- The probe, the fallback, the per-lookup retry and the demotion in "DNS lookup rules" remain, for
-  resolvers that really do drop DNSSEC records. None has been observed yet; the cases that prompted
-  them were the concurrency problem above.
+- The probe, the fallback, the per-lookup retry and the demotion in "DNS lookup rules" are for resolvers
+  that really cannot be validated through. GitHub's hosted runners are one: their stub resolver passes
+  the probe, and has then timed out on a large answer and returned a denial without a usable proof.
+  With the fallback on, such a lookup is retried through the public resolvers and the system resolver
+  is demoted; with it off, the lookup fails.
 - `hickory-proto` needs `critical-section` with its `std` feature enabled by the final crate, or linking
   fails. The `dns` feature carries that dependency for this reason alone.
 

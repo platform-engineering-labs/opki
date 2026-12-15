@@ -90,25 +90,37 @@ async fn explicit_upstreams_and_no_fallback() {
         "lookup"
     );
 
-    // with the fallback off, the outcome depends on whether the local resolver can do DNSSEC
+    // With the fallback off, the outcome depends on the local resolver. One that passed the
+    // probe can still fail individual lookups (GitHub's runners do: their stub resolver has
+    // timed out on a large answer and returned a denial without its proof). With the fallback
+    // on those are retried elsewhere; here there is nowhere else to go, so a failure is
+    // reported, not asserted on. What must never happen is a wrong answer.
     let strict = Resolver::builder().no_fallback().build().unwrap();
-    let small = format!("does-not-exist._opki.{ZONE}");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    // a name no resolver has been asked about, so no cache is involved
+    let missing = format!("nx-{nanos:x}._opki.{ZONE}");
     match strict.upstream().await {
         Upstream::System => {
-            // passing the probe means small validated answers work. A large one may still fail
-            // through a local resolver (it needs TCP); that is what the per-lookup retry through
-            // the fallback is for, and here the fallback is off, so only report it.
-            assert!(matches!(
-                strict.txt(&small).await.unwrap(),
-                TxtAnswer::Absent { .. }
-            ));
-            println!(
-                "large answer through the system resolver: {:?}",
-                strict.txt("cloudflare.com").await.map(|_| "ok")
-            );
+            match strict.txt(&missing).await {
+                Ok(answer) => assert!(matches!(answer, TxtAnswer::Absent { .. }), "{answer:?}"),
+                Err(e) => {
+                    println!("absent name through the system resolver: {e}");
+                    assert!(matches!(e.code(), "lookup" | "bogus"), "{e}");
+                }
+            }
+            match strict.txt("cloudflare.com").await {
+                Ok(answer) => assert!(matches!(answer, TxtAnswer::Records { .. }), "{answer:?}"),
+                Err(e) => {
+                    println!("large answer through the system resolver: {e}");
+                    assert!(matches!(e.code(), "lookup" | "bogus"), "{e}");
+                }
+            }
         }
         _ => assert_eq!(
-            strict.txt(&small).await.unwrap_err().code(),
+            strict.txt(&missing).await.unwrap_err().code(),
             "resolver-no-dnssec"
         ),
     }
