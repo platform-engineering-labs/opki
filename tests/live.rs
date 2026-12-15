@@ -28,6 +28,12 @@ async fn validates_presence_absence_and_unsigned_zones() {
         TxtAnswer::Records { values, ttl } => assert!(!values.is_empty() && ttl > 0),
         other => panic!("expected records, got {other:?}"),
     }
+    // a large answer may have made the resolver give up on the system's resolvers
+    println!(
+        "upstream after a large answer: {:?}",
+        resolver.upstream().await
+    );
+
     // a name proven not to exist in a signed zone
     let missing = format!("does-not-exist._opki.{ZONE}");
     assert!(matches!(resolver.txt(&missing).await.unwrap(), TxtAnswer::Absent { ttl } if ttl > 0));

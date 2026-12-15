@@ -411,7 +411,11 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
   3. If it fails, fall back to public resolvers known to pass DNSSEC data through: `1.1.1.1`, `1.0.0.1`,
      `8.8.8.8`, `8.8.4.4` and their IPv6 addresses, over UDP and TCP.
   4. If a lookup through the system resolvers later fails for a transport or validation reason, it is
-     retried once through the fallback before the failure is reported.
+     retried once through the fallback before the failure is reported. If the fallback then answers,
+     the fallback is asked first for the rest of the process, so the wait is paid once. (Seen on
+     GitHub's runners: the system resolver passes the probe but times out on large answers.)
+  5. One attempt at a query may take two seconds. A healthy validated lookup takes well under that
+     even with nothing cached; a longer wait only delays moving to the other upstream.
 
   Falling back does not weaken anything: the fallback's answers are validated exactly like any other,
   and its `AD` bit is ignored. What it costs is that the lookup names become visible to that provider,
@@ -600,6 +604,7 @@ pub mod dns {
                                                     //   .upstreams(addrs)   use exactly these, no probe
                                                     //   .fallback(addrs)    replace the fallback list
                                                     //   .no_fallback()      system resolvers or fail
+                                                    //   .timeout(d)         per attempt, default 2s
     impl Resolver {
         pub async fn resolve_roots(&self, d: &Domain) -> Result<DomainTrust>;   // authority, roots
         pub async fn resolve_chain(&self, d: &Domain, signer: &KeyId) -> Result<DomainTrust>;

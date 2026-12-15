@@ -14,9 +14,19 @@ use hickory_resolver::{
         rr::{RData, Record, RecordType},
     },
 };
-use std::{future::Future, net::IpAddr, pin::Pin};
+use std::{
+    future::Future,
+    net::IpAddr,
+    pin::Pin,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 use time::OffsetDateTime;
 use tokio::sync::OnceCell;
+
+/// How long one attempt at a query may take. A healthy validated lookup, cold, takes well
+/// under two seconds; a longer wait only delays moving on to another upstream.
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// How long a proven absence is kept when the answer carries no SOA to say.
 const DEFAULT_NEGATIVE_TTL: u32 = 300;
@@ -37,9 +47,16 @@ pub enum Upstream {
 pub struct ResolverBuilder {
     upstreams: Option<Vec<IpAddr>>,
     fallback: Option<Vec<IpAddr>>,
+    timeout: Duration,
 }
 
 impl ResolverBuilder {
+    /// How long one attempt at a query may take before it counts as failed. Default: two seconds.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
     /// Use exactly these resolvers: no probe, no fallback.
     pub fn upstreams(mut self, addrs: impl IntoIterator<Item = IpAddr>) -> Self {
         self.upstreams = Some(addrs.into_iter().collect());
@@ -66,10 +83,10 @@ impl ResolverBuilder {
                 .copied()
                 .map(NameServerConfig::udp_and_tcp)
                 .collect();
-            build(TokioResolver::builder_with_config(
-                config,
-                TokioRuntimeProvider::default(),
-            ))
+            build(
+                TokioResolver::builder_with_config(config, TokioRuntimeProvider::default()),
+                self.timeout,
+            )
         };
         if let Some(addrs) = &self.upstreams {
             if addrs.is_empty() {
@@ -80,12 +97,13 @@ impl ResolverBuilder {
                 fallback: None,
                 explicit: Some(from_addrs(addrs)?),
                 probe: OnceCell::new(),
+                demoted: AtomicBool::new(false),
             });
         }
         // an unreadable system configuration is treated like a resolver that failed the probe
         let system = TokioResolver::builder_tokio()
             .ok()
-            .and_then(|b| build(b).ok());
+            .and_then(|b| build(b, self.timeout).ok());
         let fallback = match &self.fallback {
             Some(addrs) if !addrs.is_empty() => Some(from_addrs(addrs)?),
             _ => None,
@@ -98,15 +116,18 @@ impl ResolverBuilder {
             fallback,
             explicit: None,
             probe: OnceCell::new(),
+            demoted: AtomicBool::new(false),
         })
     }
 }
 
 fn build(
     mut builder: hickory_resolver::ResolverBuilder<TokioRuntimeProvider>,
+    timeout: Duration,
 ) -> Result<TokioResolver> {
     let opts: &mut ResolverOpts = builder.options_mut();
     opts.validate = true;
+    opts.timeout = timeout;
     // names are always fully qualified; never apply search domains or the hosts file
     opts.ndots = 0;
     builder.build().map_err(|e| Error::Lookup(e.to_string()))
@@ -128,6 +149,9 @@ pub struct Resolver {
     explicit: Option<TokioResolver>,
     /// Whether the system resolvers passed the probe.
     probe: OnceCell<bool>,
+    /// Set once a lookup failed through the system resolvers and then succeeded through the
+    /// fallback: from then on the fallback is asked first.
+    demoted: AtomicBool,
 }
 
 /// A validated answer, or why there is none.
@@ -216,6 +240,7 @@ impl Resolver {
         ResolverBuilder {
             upstreams: None,
             fallback: Some(public_resolvers()),
+            timeout: DEFAULT_TIMEOUT,
         }
     }
 
@@ -236,11 +261,12 @@ impl Resolver {
             .await
     }
 
-    /// Which upstream lookups currently go to first.
+    /// Which upstream lookups currently go to first. This changes from the system resolvers to
+    /// the fallback if the system resolvers fail a lookup that the fallback then answers.
     pub async fn upstream(&self) -> Upstream {
         if self.explicit.is_some() {
             Upstream::Explicit
-        } else if self.system_works().await {
+        } else if self.system_works().await && !self.demoted.load(Ordering::Relaxed) {
             Upstream::System
         } else {
             Upstream::Fallback
@@ -254,27 +280,48 @@ impl Resolver {
                 Outcome::Retry(e) => Err(e),
             };
         }
-        if self.system_works().await {
-            let system = self
-                .system
-                .as_ref()
-                .expect("the probe only passes with a system resolver");
-            match query(system, name, RecordType::TXT).await {
-                Outcome::Final(answer) => return answer,
-                // retried once through the fallback before the failure is reported
-                Outcome::Retry(e) => {
-                    if self.fallback.is_none() {
-                        return Err(e);
-                    }
-                }
-            }
+        if !self.system_works().await {
+            let Some(fallback) = &self.fallback else {
+                return Err(Error::ResolverNoDnssec);
+            };
+            return match query(fallback, name, RecordType::TXT).await {
+                Outcome::Final(answer) => answer,
+                Outcome::Retry(e) => Err(e),
+            };
         }
+        let system = self
+            .system
+            .as_ref()
+            .expect("the probe only passes with a system resolver");
         let Some(fallback) = &self.fallback else {
-            return Err(Error::ResolverNoDnssec);
+            return match query(system, name, RecordType::TXT).await {
+                Outcome::Final(answer) => answer,
+                Outcome::Retry(e) => Err(e),
+            };
         };
-        match query(fallback, name, RecordType::TXT).await {
-            Outcome::Final(answer) => answer,
-            Outcome::Retry(e) => Err(e),
+        // Both are usable. A lookup that fails through one is retried once through the other
+        // before the failure is reported. The system resolvers go first until they fail a
+        // lookup the fallback then answers; after that the fallback goes first, so the
+        // timeout is paid once and not on every such lookup.
+        let demoted = self.demoted.load(Ordering::Relaxed);
+        let (first, second) = if demoted {
+            (fallback, system)
+        } else {
+            (system, fallback)
+        };
+        let first_error = match query(first, name, RecordType::TXT).await {
+            Outcome::Final(answer) => return answer,
+            Outcome::Retry(e) => e,
+        };
+        match query(second, name, RecordType::TXT).await {
+            Outcome::Final(answer) => {
+                if !demoted {
+                    self.demoted.store(true, Ordering::Relaxed);
+                }
+                answer
+            }
+            // report the failure of the upstream that was preferred
+            Outcome::Retry(_) => Err(first_error),
         }
     }
 
