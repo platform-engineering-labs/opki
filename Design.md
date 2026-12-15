@@ -247,7 +247,8 @@ name.
 - Rotation is the other thing: a new key, so a new certificate at a new name, published next to the old
   one.
 - A domain chooses the part size to fit its DNS provider. Route53 allows 4,000 characters per TXT
-  value. Every v1 certificate fits in one part: an Ed25519 certificate is about 550 base64 characters, an
+  value counted in its quoted form, which leaves 3,953 characters of content, and 32,000 characters per
+  record set, which is seven such parts (a certificate of about 20 KB). Every v1 certificate fits in one part: an Ed25519 certificate is about 550 base64 characters, an
   RSA-4096 one about 1,900. The multi-part form exists so that larger certificates can be published later
   without a format change, and verifiers must accept any `n`.
 - RSA answers exceed one UDP packet and are fetched over TCP.
@@ -400,6 +401,24 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
 - Every answer must be DNSSEC-validated **locally**, chaining to the IANA root trust anchor. orbital
   trusted the `AD` bit from 1.1.1.1 / 8.8.8.8 over plain UDP, which an on-path attacker can forge; opki
   does not.
+- **The resolver opki asks is only a transport.** Validating locally needs the raw DNSSEC records
+  (RRSIG, DNSKEY, DS, NSEC/NSEC3) and working TCP for large answers. Many networks' resolvers (home
+  routers, VPN and corporate forwarders) drop those records, truncate without TCP, or ignore the DNSSEC
+  flag, so validation through them fails for every name. opki therefore picks its upstream like this:
+  1. Probe the system-configured resolvers once: fetch the root `DNSKEY` set and validate it against the
+     built-in trust anchor.
+  2. If the probe passes, use them.
+  3. If it fails, fall back to public resolvers known to pass DNSSEC data through: `1.1.1.1`, `1.0.0.1`,
+     `8.8.8.8`, `8.8.4.4` and their IPv6 addresses, over UDP and TCP.
+  4. If a lookup through the system resolvers later fails for a transport or validation reason, it is
+     retried once through the fallback before the failure is reported.
+
+  Falling back does not weaken anything: the fallback's answers are validated exactly like any other,
+  and its `AD` bit is ignored. What it costs is that the lookup names become visible to that provider,
+  so the fallback list can be replaced or turned off, and explicit upstreams skip the probe entirely.
+  With the fallback off, a failed probe is a clear error ("the local resolver does not support DNSSEC"),
+  not a rejected signature. A validated answer, including a proven absence or a proven-unsigned zone, is
+  final and is never retried.
 - **Absence must be proven.** A missing certificate or root list counts as "not published" only with a
   validated denial of existence (NSEC/NSEC3). An answer that is missing without that proof is a lookup
   failure, not a revocation. Both end in rejection, but they are reported differently.
@@ -562,7 +581,12 @@ pub mod dns {
     pub fn parse_cert(expected: &KeyId, rrset: &TxtRrset) -> Result<Certificate>;
 
     // feature "dns"
-    pub struct Resolver;                            // Resolver::new(), with_upstreams(...)
+    pub struct Resolver;                            // Resolver::new(): system resolvers, probed, with
+                                                    //   public fallback (see "DNS lookup rules")
+                                                    // Resolver::builder()
+                                                    //   .upstreams(addrs)   use exactly these, no probe
+                                                    //   .fallback(addrs)    replace the fallback list
+                                                    //   .no_fallback()      system resolvers or fail
     impl Resolver {
         pub async fn resolve_roots(&self, d: &Domain) -> Result<DomainTrust>;   // authority, roots
         pub async fn resolve_chain(&self, d: &Domain, signer: &KeyId) -> Result<DomainTrust>;
@@ -572,7 +596,8 @@ pub mod dns {
     // publishing
     pub enum Change { Upsert(TxtRrset), Delete { name: String } }
     pub trait TxtBackend {                          // async; the abstraction over DNS providers
-        fn max_value_len(&self) -> usize;           // 4000 for Route53
+        fn max_value_len(&self) -> usize;           // content chars per value: 3953 for Route53
+        fn max_rrset_len(&self) -> usize;           // all values of one RRset: 7 * 3953 for Route53
         async fn list(&self, under: &str) -> Result<Vec<TxtRrset>>;   // every TXT RRset below a name
         async fn apply(&self, changes: &[Change]) -> Result<()>;
     }
@@ -726,6 +751,10 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - `dns records` needs no credentials: it is the manual path for a provider with no backend yet.
 - `dns publish` prints the plan, deletions included, and asks before applying; `--yes` skips the prompt
   for CI.
+- Every command that reads DNS (`verify`, `dns resolve`, `dns refresh`) takes `--resolver <ip>`
+  (repeatable; use exactly these) and `--no-dns-fallback`, with `OPKI_RESOLVER` and
+  `OPKI_NO_DNS_FALLBACK` as env equivalents. `dns resolve` reports which upstream was used and whether
+  the system resolver passed the probe.
 - `dns resolve` shows a domain's authority and roots, and with `--key-id` also fetches those chains. `-o`
   saves the snapshot for offline verification; `--roots-pem` exports the roots for other X.509 software.
   It doubles as the post-publish check: it fails unless the records resolve with valid DNSSEC.
@@ -782,6 +811,11 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - **v1 issues signing leaves only**, on a plain X.509 chain that other X.509 software can consume. Other
   leaf profiles are added later as new profiles, not by loosening this one.
 - **Local DNSSEC validation**, with proven absence, as above.
+- **Public resolvers as a fallback transport.** Local resolvers that break DNSSEC are common enough that
+  failing on them would make opki unusable on many networks, and trusting their `AD` bit instead would
+  give up the security the design rests on. Falling back to resolvers that pass the records through,
+  while still validating locally, keeps both. System resolvers are tried first so that split-horizon and
+  private setups keep working where they can.
 - **Delegation moves where certificates are published, not whose they are.** Certificates always name the
   publisher's domain, hosted or not. A delegating domain needs no keys of its own beyond its signers',
   only one record, and can withdraw it at any time. One hop only.
@@ -821,24 +855,71 @@ None for v1.
 
 For v2: which blockchain network the planned backend targets (see "Post-quantum (v2)").
 
-## Spikes before implementation
+## Spikes
 
-Each of these is an assumption the design leans on and has not been tested:
+Assumptions the design leans on, tested with throwaway code before implementation. Crate versions are
+the ones tested.
 
-- **Local DNSSEC validation in Rust**, including authenticated denial of existence and answers over TCP
-  (candidate: `hickory-resolver` with its DNSSEC feature).
-- **Route53 TXT round trip.** A certificate record is accepted, served, and read back byte-identical, for
-  one part of about 1,900 characters and for a two-part record with values near 4,000 characters (the
-  second is what v2 will need); and any limit on the total size of one RRset.
-- **Issuing the certificate profile** for all three algorithms, from a PKCS#10 request, with a chosen
-  subjectKeyIdentifier and custom-key signing through a `SigningKey` trait (candidate: `rcgen`, already
-  used in appshuttle), and parsing/verifying it (candidate: `x509-parser`, also in appshuttle).
-- **RSA key generation in Rust.** `ring` signs and verifies RSA but does not generate keys, so this needs
-  another backend (candidates: `aws-lc-rs`, or the `rsa` crate).
-- **`pklr` evaluates `opki.pkl`** as sketched, nested blocks included, to JSON that deserialises cleanly
-  (it is used in appshuttle for a flat user list; this file is more structured).
-- **Go and OpenSSL** parse and path-validate a chain this profile produces, name constraint and
-  code-signing EKU included.
+| Spike | Result | Crates |
+|---|---|---|
+| Local DNSSEC validation, proven absence | passed | `hickory-resolver` 0.26.4 (`dnssec-aws-lc-rs`) |
+| Certificate profile, three algorithms, from a CSR | passed | `rcgen` 0.14.12 (`aws_lc_rs`), `x509-parser` 0.18.1 |
+| Crypto backend, RSA key generation included | passed | `aws-lc-rs` 1.x |
+| Go and OpenSSL accept the chains | passed | Go 1.26 `crypto/x509`, OpenSSL 4.1 |
+| `pklr` evaluates `opki.pkl` | passed | `pklr` 7.0.1 |
+| Route53 TXT round trip | passed | `aws-sdk-route53` 1.142 |
+
+What each one showed, and what it means for the implementation:
+
+- **DNSSEC.** With validation on, every answer record carries a proof. A TXT answer from a signed zone
+  is `Secure`; from an unsigned zone it is `Insecure` and still returned, so opki must require `Secure`
+  itself. A missing name in a signed zone comes back as "no records" with `Secure` NSEC or NSEC3 records
+  in the authority section (seen for both, and for NXDOMAIN and NODATA): that is proven absence. In an
+  unsigned zone the authority section is `Insecure`: that is "this domain has no DNSSEC", not absence. A
+  denial that does not validate is a distinct bogus error.
+- **Validation is local.** With a made-up root trust anchor, names that validated before all fail. The
+  upstream resolver is only a transport; its `AD` bit is not what is trusted.
+- **A broken local resolver is the normal case, not the exception.** Run against the system resolvers
+  of the development machine (a home router and a VPN forwarder), the same lookups all failed: truncated
+  answers with no TCP, and "validation failed" for a name that is provably absent. This is what the
+  probe-and-fall-back rule in "DNS lookup rules" is for. Still to try: whether port 53 to the public
+  resolvers is itself intercepted on some networks, in which case DNS over TLS to the same resolvers is
+  the next step.
+- **Negative answers carry no TTL** in the resolver's result. A proven absence takes its lifetime from
+  the SOA in the authority section.
+- **Build note.** `hickory-proto` needs `critical-section` with its `std` feature enabled by the final
+  crate, or linking fails.
+- **Certificate profile.** `rcgen` produces every row of the profile table: critical basicConstraints,
+  keyUsage and nameConstraints; a subjectKeyIdentifier we choose (the 32-byte KeyId); an
+  authorityKeyIdentifier equal to the parent's KeyId with no issuer or serial fields; 128-bit serials.
+  Issuing from a parsed PKCS#10 request works, as does signing through a key that is not an `rcgen` key
+  pair (the hook for `SigningKey`), and renewal with the same key and `notBefore`.
+- **Sizes.** A signer certificate is 399 bytes (Ed25519), 463 (P-256) and 1,115 (RSA-3072), so 562 to
+  1,518 characters as a TXT value: one part each, as the design assumes.
+- **Interop.** OpenSSL (`-x509_strict -purpose codesign -verify_hostname`) and Go (`Verify` with the
+  domain and the code-signing EKU) accept all three chains, and Go rejects them for another domain.
+- **Route53 round trip.** Run against a DNSSEC-signed test zone. A TXT record set written through the
+  API reads back byte-identical through the API and through locally validated DNS, as one value and as
+  two and four values of maximum size. Deleting it leaves a proven absence. Zone lookup by name works.
+- **Route53's real limits.** The 4,000-character limit is on the value as submitted: content cut into
+  255-byte strings, each in quotes, separated by spaces. That overhead is 47 characters at full size, so
+  the most content one value holds is 3,953 characters (3,954 is rejected). A record set is limited to
+  32,000 characters in total: four full values were accepted and eight rejected, so seven should be the ceiling (five to seven were
+  not tried).
+  `plan` must check a certificate against both limits before submitting.
+- **Values come back in no particular order**, which the `p=<i>/<n>` numbering already handles.
+- **Route53 changes take about 25 seconds** to report in sync. `dns publish` should wait for that before
+  saying it is done, and the post-publish check should come after it.
+- **The AWS SDK needs a region** even though Route53 is global; a profile without one fails. The
+  backend defaults to `us-west-2` when none is configured. The choice affects nothing but SDK
+  configuration: whatever the region, calls go to the one global endpoint (`route53.amazonaws.com`) and
+  are signed for `us-east-1`, where Route53's control plane lives.
+- **One key, two ECDSA encodings.** X.509 requires ECDSA certificate signatures in ASN.1 DER; the
+  envelope uses fixed-width `r || s`. The same PKCS#8 key signs both ways with `aws-lc-rs`. A `SigningKey`
+  backed by a KMS will get DER back and has to convert for envelopes.
+- **RSA key generation** takes well under a second at 3072 bits with `aws-lc-rs`, which also loads the
+  generated PKCS#8 for signing and verifies from the public key alone. No second crypto backend is
+  needed.
 
 ## Test vectors
 
