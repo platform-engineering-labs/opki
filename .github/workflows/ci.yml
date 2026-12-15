@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --check
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # the feature gates are easy to break without noticing, so lint each combination that ships
+      - name: Default features
+        run: cargo clippy --all-targets -- -D warnings
+      - name: No features (the library core)
+        run: cargo clippy --no-default-features --all-targets -- -D warnings
+      - name: dns only
+        run: cargo clippy --no-default-features --features dns --all-targets -- -D warnings
+      - name: route53 only
+        run: cargo clippy --no-default-features --features route53 --all-targets -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # the OpenSSL interop test skips itself when openssl is missing; here that is a failure
+      OPKI_REQUIRE_OPENSSL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: openssl version
+      - name: Test (default features)
+        run: cargo test
+      - name: Test (the library core)
+        run: cargo test --no-default-features
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit

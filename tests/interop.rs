@@ -22,6 +22,11 @@ fn openssl_accepts_keys_chains_and_signatures() {
     let dir = std::env::temp_dir().join(format!("opki-interop-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     if openssl(&dir, &["version"]).is_none() {
+        // CI sets this so that a missing openssl is a failure there, not a silent skip
+        assert!(
+            std::env::var_os("OPKI_REQUIRE_OPENSSL").is_none(),
+            "openssl is required but was not found"
+        );
         eprintln!("openssl not found; skipping");
         return;
     }
