@@ -14,9 +14,14 @@ required-features = ["cli"]
 
 [features]
 default = ["cli"]
+# The DNSSEC-validating resolver. `critical-section` is only here to give
+# hickory's dependency on it an implementation; without it linking fails.
+dns = ["dep:hickory-resolver", "dep:tokio", "dep:critical-section"]
+# The Route53 publishing backend.
+route53 = ["dep:aws-config", "dep:aws-sdk-route53", "dep:tokio"]
 # Everything only the `opki` binary needs. Library consumers can opt out with
 # `default-features = false` and not pull in clap et al.
-cli = ["dep:clap", "dep:tracing-subscriber", "dep:pklr"]
+cli = ["dns", "route53", "dep:clap", "dep:tracing-subscriber", "dep:pklr"]
 
 [dependencies]
 clap = { version = "4", features = ["derive", "env"], optional = true }
@@ -34,8 +39,14 @@ serde = { version = "1.0.230", features = ["derive"] }
 time = { version = "0.3.55", features = ["formatting", "parsing", "macros", "serde"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
 x509-parser = { version = "0.18.1", features = ["verify-aws"] }
+hickory-resolver = { version = "0.26.4", features = ["dnssec-aws-lc-rs", "tokio", "system-config"], optional = true }
+tokio = { version = "1.54.2", features = ["sync", "rt", "macros", "time"], optional = true }
+critical-section = { version = "1.2.0", features = ["std"], optional = true }
+aws-config = { version = "1.15.0", features = ["behavior-version-latest"], optional = true }
+aws-sdk-route53 = { version = "1.142.0", optional = true }
 
 [dev-dependencies]
 base64 = "0.23.1"
 pollster = "1.0.3"
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros"] }

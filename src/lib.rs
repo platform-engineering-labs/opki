@@ -16,6 +16,7 @@ mod key;
 mod key_id;
 mod signer;
 mod trust;
+mod verifier;
 mod verify;
 
 pub use cert::{Certificate, LeafProfile, Role};
@@ -27,4 +28,5 @@ pub use key::{Algorithm, PrivateKey, SigningKey};
 pub use key_id::KeyId;
 pub use signer::Signer;
 pub use trust::DomainTrust;
+pub use verifier::{Verifier, VerifierBuilder};
 pub use verify::{Verified, VerifyPolicy, verify_digest};

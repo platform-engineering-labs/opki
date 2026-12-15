@@ -474,11 +474,11 @@ impl Signer {
     pub fn sign_digest(&self, digest: Digest) -> Result<Envelope>;      // already hashed
 }
 
-// feature "dns"
 pub struct Verifier;        // resolver + in-memory trust cache + policy; cheap to clone, share one
 impl Verifier {
-    pub fn new() -> Result<Verifier>;               // system resolver config, default policy
-    pub fn builder() -> VerifierBuilder;            // .resolver(r) .max_clock_skew(d) .max_trust_age(d)
+    pub fn new() -> Result<Verifier>;               // feature "dns": system resolvers, default policy
+    pub fn builder() -> VerifierBuilder;            // .resolver(impl dns::Lookup)
+                                                    // .max_clock_skew(d) .max_trust_age(d)
                                                     // .trust(snapshot)  seed the cache (repeatable)
                                                     // .offline()        never touch the network
     pub async fn verify(&self, artifact: &[u8], envelope: &Envelope,
@@ -585,7 +585,15 @@ pub mod dns {
     pub fn parse_published(domain: &Domain, rrset: &TxtRrset) -> Result<Published>;
     pub fn parse_cert(expected: &KeyId, rrset: &TxtRrset) -> Result<Certificate>;
 
-    // feature "dns"
+    // resolving: generic over anything that answers validated TXT queries
+    pub enum TxtAnswer { Records { values: Vec<String>, ttl: u32 }, Absent { ttl: u32 } }   // Absent = proven
+    pub trait Lookup { fn txt(&self, name: &str) -> /* future of */ Result<TxtAnswer>; }
+    pub async fn resolve_roots(l: &dyn Lookup, d: &Domain, now: OffsetDateTime) -> Result<DomainTrust>;
+    pub async fn resolve_chain(l: &dyn Lookup, d: &Domain, signer: &KeyId,
+                               now: OffsetDateTime) -> Result<DomainTrust>;
+    pub async fn refresh(l: &dyn Lookup, trust: &DomainTrust, now: OffsetDateTime) -> Result<DomainTrust>;
+
+    // feature "dns": the DNSSEC-validating Lookup, with the same three as methods
     pub struct Resolver;                            // Resolver::new(): system resolvers, probed, with
                                                     //   public fallback (see "DNS lookup rules")
                                                     // Resolver::builder()
@@ -642,8 +650,11 @@ Notes on the shape:
 - **The low-level functions are pure.** `sign_digest` and `verify_digest` take the time and the trust
   snapshot as arguments, read no clock and do no I/O. That is what the test vectors exercise and what the
   Go port has to match exactly. The high-level types add only hashing, the clock, resolution and caching.
-- **`Verifier` needs the `dns` feature.** Without it, verification is `verify_digest` over a snapshot the
-  caller obtained some other way.
+- **`Verifier` is in the core; its default resolver is not.** A `Verifier` works with anything that
+  implements `dns::Lookup` (one method: a validated TXT query), or offline from seeded snapshots.
+  `Verifier::new()` and the DNSSEC `dns::Resolver` behind it need the `dns` feature. The lookup logic
+  itself (`resolve_roots`, `resolve_chain`, `refresh`) is generic over `Lookup`, which is also how it
+  is tested without a network.
 - **Signing needs only a key.** The KeyId comes from the key, and the certificate is in DNS, so signing
   takes no certificate.
 - **Backends work on whole RRsets**, because that is the unit providers (Route53 included) actually
@@ -706,10 +717,10 @@ envelopes and trust snapshots. Pkl is for what people write; JSON is for what to
 
 ```
 opki ca init [--name root] [--alg <algorithm>] [--validity 10y]
-opki ca issuer <name> [--csr <path>] [--root <name>] [--root-key <path>] [--validity 2y]
-opki ca signer <name> [--csr <path>] [--issuer <name>] [--validity 1y]
-opki ca renew <name|key-id> [--validity <duration>]
-opki ca revoke <name|key-id>
+opki ca issuer <name> [--csr <path>] [--root <name>] [--root-key <path>] [--alg ...] [--validity 2y]
+opki ca signer <name> [--csr <path>] [--issuer <name>] [--issuer-key <path>] [--alg ...] [--validity 1y]
+opki ca renew <name|key-id> [--validity <duration>] [--key <issuing key path>]
+opki ca revoke <name|key-id> [--yes]
 opki ca list                                   role, name, KeyId, algorithm, expiry
 
 opki cert show <file>                          role, domain, name, KeyId, algorithm, validity, issuer KeyId
@@ -717,7 +728,7 @@ opki cert show <file>                          role, domain, name, KeyId, algori
 opki csr <name> [--key <path>] [--alg <algorithm>] [-o <name>.csr.pem]
 
 opki sign <file> [--signer <name> | --key <path>] [-o <file>.opki.json]
-opki verify <file> [--sig <path> ...] --publisher <domain> [--trust <snapshot.json>]
+opki verify <file> [--sig <path> ...] --publisher <domain> [--trust <snapshot.json> [--max-trust-age 7d]]
 
 opki dns records                               print the TXT records to publish, zone-file style
 opki dns plan    [--backend route53] [--zone-id <id>]
@@ -733,14 +744,19 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   generates a key there (default `<name>.key.pem`), and writes the request.
 - `ca issuer` / `ca signer` with `--csr` issue for the key in the request and write only the certificate.
   Without `--csr` they generate the key locally, for the case where one party holds both.
-- `ca renew` re-issues a certificate for the same key with a later expiry and replaces the file; the next
+- Durations are a number and a unit: `10y`, `90d`, `12h`. A year is 365 days.
+- A certificate is named by its name or by its KeyId, whole or a prefix of at least eight characters.
+- `ca renew` counts the new validity from now (default: the role's validity), and
+  re-issues a certificate for the same key with a later expiry and replaces the file; the next
   `dns publish` replaces the record. It needs the issuing key (the root's own key for a root), not the
   certificate holder's.
 - A new or renewed certificate takes effect only once `dns publish` has run.
 - `ca revoke` moves a certificate's files into `revoked/`; the next `dns publish` deletes its record.
   There is no revocation list: what is published is exactly the certificates in `roots/`, `issuers/` and
   `signers/`, and `revoked/` is only a record of what was withdrawn.
-  Revoking an issuer or root says how many certificates beneath it die with it and asks first. Expired
+  Revoking an issuer or root says how many certificates beneath it die with it and asks first
+  (`--yes` skips the question; without a terminal and without `--yes` it refuses). Those certificates
+  are moved to `revoked/` with it, since nothing beneath a withdrawn certificate can verify. Expired
   certificates keep being published until revoked.
 - `sign --key` is how someone outside the PKI directory signs: just their key. `--signer <name>` is the
   shorthand for a signer that lives in the PKI directory. Signing takes no publisher and does not check
@@ -755,7 +771,10 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   and prints who signed, or exits non-zero with the failed step.
 - `dns records`, `dns plan` and `dns publish` work on the directory's authority, and take the backend,
   zone and TTL from `opki.pkl` unless flags say otherwise.
-- `dns records` needs no credentials: it is the manual path for a provider with no backend yet.
+- `dns records` needs no credentials: it is the manual path for a provider with no backend yet. It cuts
+  values for the tightest limit known (Route53's), so the output works with any provider.
+- `dns publish` and `dns records` refuse to run if the directory holds a certificate for a different
+  domain than `opki.pkl` names.
 - `dns publish` prints the plan, deletions included, and asks before applying; `--yes` skips the prompt
   for CI.
 - Every command that reads DNS (`verify`, `dns resolve`, `dns refresh`) takes `--resolver <ip>`

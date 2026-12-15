@@ -90,6 +90,20 @@ pub enum Error {
     Delegation(String),
     #[error("the certificate published for key {expected} is for key {found}")]
     KeyIdMismatch { expected: KeyId, found: KeyId },
+    #[error("DNS lookup failed: {0}")]
+    Lookup(String),
+    #[error("DNSSEC validation failed for {0}")]
+    Bogus(String),
+    #[error("{0} is not in a DNSSEC-signed zone")]
+    Unsigned(String),
+    #[error("the local resolver does not support DNSSEC and the fallback is turned off")]
+    ResolverNoDnssec,
+    #[error("no trust is held for {0} and the verifier is offline")]
+    Offline(Domain),
+    #[error("none of the {} signatures verifies", .0.len())]
+    NoValidSignature(Vec<Error>),
+    #[error("{0}")]
+    Backend(String),
     #[error("could not read artifact: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -138,6 +152,13 @@ impl Error {
             Error::NoOpkiRecords(..) => "no-opki-records",
             Error::Delegation(..) => "delegation",
             Error::KeyIdMismatch { .. } => "key-id-mismatch",
+            Error::Lookup(..) => "lookup",
+            Error::Bogus(..) => "bogus",
+            Error::Unsigned(..) => "unsigned",
+            Error::ResolverNoDnssec => "resolver-no-dnssec",
+            Error::Offline(..) => "offline",
+            Error::NoValidSignature(..) => "no-valid-signature",
+            Error::Backend(..) => "backend",
             Error::Io(..) => "io",
         }
     }

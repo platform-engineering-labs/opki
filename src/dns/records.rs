@@ -281,3 +281,30 @@ pub fn parse_cert(expected: &KeyId, rrset: &TxtRrset) -> Result<Certificate> {
     }
     Ok(cert)
 }
+
+/// A TXT value in DNS presentation form, as a zone file or Route 53 wants it:
+/// 255-byte strings, each quoted, separated by spaces.
+pub fn txt_presentation(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + value.len() / 255 * 3 + 2);
+    for (i, chunk) in value.as_bytes().chunks(255).enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        out.push('"');
+        for &b in chunk {
+            match b {
+                b'"' | b'\\' => {
+                    out.push('\\');
+                    out.push(b as char);
+                }
+                0x20..=0x7e => out.push(b as char),
+                other => out.push_str(&format!("\\{other:03o}")),
+            }
+        }
+        out.push('"');
+    }
+    if value.is_empty() {
+        out.push_str("\"\"");
+    }
+    out
+}

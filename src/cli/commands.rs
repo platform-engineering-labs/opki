@@ -1,0 +1,887 @@
+use super::{
+    CliResult,
+    config::{Config, parse_duration},
+    fail,
+    pki::{self, Entry, PkiDir},
+};
+use crate::{BackendArgs, Ca, Cert, Command, CsrArgs, Dns, ResolverArgs, SignArgs, VerifyArgs};
+use opki::{
+    Algorithm, Certificate, Digest, Domain, DomainTrust, Envelope, LeafProfile, PrivateKey, Role,
+    Signer, SigningKey, Verified, Verifier, ca,
+    dns::{self, Change, Resolver, Route53, TxtBackend, TxtRrset},
+};
+use serde_json::json;
+use std::{
+    io::{IsTerminal, Write},
+    path::{Path, PathBuf},
+};
+use time::OffsetDateTime;
+
+pub struct Context {
+    pub dir: PkiDir,
+    pub json: bool,
+}
+
+impl Context {
+    fn config(&self) -> CliResult<Config> {
+        Config::load(&self.dir.config_path())
+    }
+
+    /// Print a result: the JSON value with `--json`, the text otherwise.
+    fn out(&self, value: serde_json::Value, text: impl FnOnce() -> String) {
+        if self.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&value).expect("JSON values serialise")
+            );
+        } else {
+            print!("{}", text());
+        }
+    }
+}
+
+pub async fn run(ctx: &Context, command: Command) -> CliResult<()> {
+    match command {
+        Command::Ca(c) => ca_command(ctx, c),
+        Command::Cert(Cert::Show { file }) => cert_show(ctx, &file),
+        Command::Csr(args) => csr(ctx, args),
+        Command::Sign(args) => sign(ctx, args),
+        Command::Verify(args) => verify(ctx, args).await,
+        Command::Dns(d) => dns_command(ctx, d).await,
+    }
+}
+
+// ---- shared helpers ----
+
+fn timestamp(t: OffsetDateTime) -> String {
+    t.format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_else(|_| t.to_string())
+}
+
+fn cert_json(cert: &Certificate) -> serde_json::Value {
+    json!({
+        "role": cert.role().to_string(),
+        "domain": cert.domain(),
+        "name": cert.name(),
+        "key_id": cert.key_id(),
+        "issuer_key_id": cert.issuer_key_id(),
+        "algorithm": cert.algorithm(),
+        "serial": hex::encode(cert.serial()),
+        "not_before": timestamp(cert.not_before()),
+        "not_after": timestamp(cert.not_after()),
+    })
+}
+
+fn cert_text(cert: &Certificate) -> String {
+    format!(
+        "role        {}\ndomain      {}\nname        {}\nkey id      {}\nissuer key  {}\nalgorithm   {}\nserial      {}\nvalid from  {}\nvalid until {}\n",
+        cert.role(),
+        cert.domain(),
+        cert.name(),
+        cert.key_id(),
+        cert.issuer_key_id(),
+        cert.algorithm(),
+        hex::encode(cert.serial()),
+        timestamp(cert.not_before()),
+        timestamp(cert.not_after()),
+    )
+}
+
+fn generate_key(alg: Option<Algorithm>, config: Option<&Config>) -> CliResult<PrivateKey> {
+    let alg = alg
+        .or(config.and_then(|c| c.algorithm))
+        .unwrap_or(Algorithm::Ed25519);
+    Ok(match (alg, config.and_then(|c| c.rsa_bits)) {
+        (Algorithm::RsaSha256, Some(bits)) => PrivateKey::generate_rsa(bits)?,
+        (alg, _) => PrivateKey::generate(alg)?,
+    })
+}
+
+fn params(
+    name: Option<&str>,
+    role: Role,
+    flag: Option<&str>,
+    config: &Config,
+) -> CliResult<ca::Params> {
+    let validity = match flag {
+        Some(text) => Some(parse_duration(text)?),
+        None => config.validity_for(role)?,
+    };
+    Ok(ca::Params {
+        name: name.map(str::to_string),
+        validity,
+        not_before: None,
+    })
+}
+
+/// Ask a yes/no question on the terminal. Without a terminal the answer is no.
+fn confirm(question: &str) -> CliResult<bool> {
+    if !std::io::stdin().is_terminal() {
+        return fail(format!(
+            "{question} Refusing without a terminal; pass --yes to proceed."
+        ));
+    }
+    eprint!("{question} [y/N] ");
+    std::io::stderr().flush().ok();
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
+}
+
+fn read_input(path: &Path) -> CliResult<Digest> {
+    if path == Path::new("-") {
+        return Ok(Digest::from_reader(std::io::stdin().lock())?);
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Digest::from_reader(file)?)
+}
+
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut s = path.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+// ---- ca ----
+
+fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
+    match command {
+        Ca::Init {
+            name,
+            alg,
+            validity,
+        } => {
+            let config = ctx.config()?;
+            ctx.dir.ensure(Role::Root)?;
+            let (cert_path, key_path) = ctx.dir.paths(Role::Root, &name)?;
+            if cert_path.exists() || key_path.exists() {
+                return fail(format!(
+                    "a root named {name:?} already exists; choose another --name to add a root"
+                ));
+            }
+            let key = generate_key(alg, Some(&config))?;
+            let cert = ca::root(
+                &config.domain,
+                &key,
+                params(Some(&name), Role::Root, validity.as_deref(), &config)?,
+            )?;
+            pki::write_key(&key_path, &key)?;
+            pki::write_new(&cert_path, &cert.to_pem(), false)?;
+            created(ctx, &cert, &cert_path, Some(&key_path));
+            Ok(())
+        }
+        Ca::Issuer {
+            name,
+            csr,
+            root,
+            root_key,
+            alg,
+            validity,
+        } => {
+            let config = ctx.config()?;
+            let parent = match root {
+                Some(name) => ctx.dir.find(&name, Some(Role::Root))?,
+                None => ctx.dir.only(Role::Root, "--root")?,
+            };
+            issue(
+                ctx,
+                &config,
+                Role::Issuer,
+                &name,
+                csr,
+                &parent,
+                root_key,
+                alg,
+                validity,
+            )
+        }
+        Ca::Signer {
+            name,
+            csr,
+            issuer,
+            issuer_key,
+            alg,
+            validity,
+        } => {
+            let config = ctx.config()?;
+            let parent = match issuer {
+                Some(name) => ctx.dir.find(&name, Some(Role::Issuer))?,
+                None => ctx.dir.only(Role::Issuer, "--issuer")?,
+            };
+            issue(
+                ctx,
+                &config,
+                Role::Leaf(LeafProfile::Signer),
+                &name,
+                csr,
+                &parent,
+                issuer_key,
+                alg,
+                validity,
+            )
+        }
+        Ca::Renew {
+            target,
+            validity,
+            key,
+        } => {
+            let config = ctx.config()?;
+            let entry = ctx.dir.find(&target, None)?;
+            let cert = &entry.cert;
+            let parent = if cert.role() == Role::Root {
+                entry.clone()
+            } else {
+                ctx.dir.by_key_id(&cert.issuer_key_id())?.ok_or_else(|| {
+                    format!(
+                        "the certificate that issued {:?} is not in the directory",
+                        cert.name()
+                    )
+                })?
+            };
+            let parent_key = parent_key(&parent, key)?;
+            let length = match validity.as_deref() {
+                Some(text) => parse_duration(text)?,
+                None => config
+                    .validity_for(cert.role())?
+                    .unwrap_or_else(|| ca::default_validity(cert.role())),
+            };
+            let renewed = ca::renew(
+                cert,
+                &parent.cert,
+                &parent_key,
+                OffsetDateTime::now_utc() + length,
+            )?;
+            pki::replace(&entry.cert_path, &renewed.to_pem())?;
+            ctx.out(json!({ "renewed": cert_json(&renewed), "path": entry.cert_path }), || {
+                format!(
+                    "renewed {} {:?}: valid until {}\nrun `opki dns publish` to replace its record\n",
+                    renewed.role(),
+                    renewed.name(),
+                    timestamp(renewed.not_after())
+                )
+            });
+            Ok(())
+        }
+        Ca::Revoke { target, yes } => {
+            let entry = ctx.dir.find(&target, None)?;
+            let beneath = ctx.dir.descendants(&entry.cert)?;
+            if !beneath.is_empty() && !yes {
+                let question = format!(
+                    "Revoking {} {:?} also revokes the {} certificate(s) beneath it. Continue?",
+                    entry.cert.role(),
+                    entry.cert.name(),
+                    beneath.len()
+                );
+                if !confirm(&question)? {
+                    return fail("nothing was revoked");
+                }
+            }
+            for e in beneath.iter().chain([&entry]) {
+                ctx.dir.revoke(e)?;
+            }
+            let all: Vec<&Certificate> = [&entry]
+                .into_iter()
+                .chain(&beneath)
+                .map(|e| &e.cert)
+                .collect();
+            ctx.out(
+                json!({ "revoked": all.iter().map(|c| cert_json(c)).collect::<Vec<_>>() }),
+                || {
+                    let mut text = String::new();
+                    for c in &all {
+                        text.push_str(&format!(
+                            "revoked {} {:?} ({})\n",
+                            c.role(),
+                            c.name(),
+                            c.key_id()
+                        ));
+                    }
+                    text.push_str("run `opki dns publish` to delete the record(s)\n");
+                    text
+                },
+            );
+            Ok(())
+        }
+        Ca::List => {
+            let entries = ctx.dir.entries()?;
+            ctx.out(
+                json!(
+                    entries
+                        .iter()
+                        .map(|e| cert_json(&e.cert))
+                        .collect::<Vec<_>>()
+                ),
+                || {
+                    let mut text = format!(
+                        "{:<7} {:<24} {:<11} {:<20} {}\n",
+                        "ROLE", "NAME", "ALGORITHM", "EXPIRES", "KEY ID"
+                    );
+                    for e in &entries {
+                        let c = &e.cert;
+                        text.push_str(&format!(
+                            "{:<7} {:<24} {:<11} {:<20} {}\n",
+                            c.role().to_string(),
+                            c.name(),
+                            c.algorithm().to_string(),
+                            timestamp(c.not_after()),
+                            c.key_id()
+                        ));
+                    }
+                    text
+                },
+            );
+            Ok(())
+        }
+    }
+}
+
+/// The key of a parent certificate: from the given path, or next to the certificate.
+fn parent_key(parent: &Entry, path: Option<PathBuf>) -> CliResult<PrivateKey> {
+    let path = path.unwrap_or_else(|| parent.key_path.clone());
+    if !path.exists() {
+        return fail(format!(
+            "the key of {} {:?} is not at {}; say where it is",
+            parent.cert.role(),
+            parent.cert.name(),
+            path.display()
+        ));
+    }
+    let key = pki::read_key(&path)?;
+    if !parent.cert.matches_key(&key) {
+        return fail(format!(
+            "{} is not the key of {} {:?}",
+            path.display(),
+            parent.cert.role(),
+            parent.cert.name()
+        ));
+    }
+    Ok(key)
+}
+
+fn created(ctx: &Context, cert: &Certificate, cert_path: &Path, key_path: Option<&Path>) {
+    ctx.out(
+        json!({ "created": cert_json(cert), "path": cert_path, "key_path": key_path }),
+        || {
+            let mut text = format!(
+                "created {} {:?} for {}\n  key id       {}\n  certificate  {}\n",
+                cert.role(),
+                cert.name(),
+                cert.domain(),
+                cert.key_id(),
+                cert_path.display()
+            );
+            if let Some(k) = key_path {
+                text.push_str(&format!("  key          {}\n", k.display()));
+            }
+            text.push_str("run `opki dns publish` for it to take effect\n");
+            text
+        },
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn issue(
+    ctx: &Context,
+    config: &Config,
+    role: Role,
+    name: &str,
+    csr: Option<PathBuf>,
+    parent: &Entry,
+    parent_key_path: Option<PathBuf>,
+    alg: Option<Algorithm>,
+    validity: Option<String>,
+) -> CliResult<()> {
+    ctx.dir.ensure(role)?;
+    let (cert_path, key_path) = ctx.dir.paths(role, name)?;
+    if cert_path.exists() || key_path.exists() {
+        return fail(format!("a {role} named {name:?} already exists"));
+    }
+    let signing_key = parent_key(parent, parent_key_path)?;
+    let p = params(Some(name), role, validity.as_deref(), config)?;
+    let from_request = |req: &ca::Request| match role {
+        Role::Issuer => ca::issuer_from_request(&parent.cert, &signing_key, req, p.clone()),
+        _ => ca::signer_from_request(&parent.cert, &signing_key, req, p.clone()),
+    };
+    match csr {
+        Some(path) => {
+            // the key stays with whoever made the request; only the certificate is written
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let req =
+                ca::Request::from_pem(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            let cert = from_request(&req)?;
+            pki::write_new(&cert_path, &cert.to_pem(), false)?;
+            created(ctx, &cert, &cert_path, None);
+        }
+        None => {
+            let key = generate_key(alg, Some(config))?;
+            let cert = from_request(&ca::Request::new(&key, name)?)?;
+            pki::write_key(&key_path, &key)?;
+            pki::write_new(&cert_path, &cert.to_pem(), false)?;
+            created(ctx, &cert, &cert_path, Some(&key_path));
+        }
+    }
+    Ok(())
+}
+
+// ---- cert, csr ----
+
+fn cert_show(ctx: &Context, file: &Path) -> CliResult<()> {
+    let cert = pki::read_cert(file)?;
+    ctx.out(cert_json(&cert), || cert_text(&cert));
+    Ok(())
+}
+
+fn csr(ctx: &Context, args: CsrArgs) -> CliResult<()> {
+    let key_path = args
+        .key
+        .unwrap_or_else(|| PathBuf::from(format!("{}.key.pem", args.name)));
+    let output = args
+        .output
+        .unwrap_or_else(|| PathBuf::from(format!("{}.csr.pem", args.name)));
+    let (key, generated) = if key_path.exists() {
+        (pki::read_key(&key_path)?, false)
+    } else {
+        let key = generate_key(args.alg, None)?;
+        pki::write_key(&key_path, &key)?;
+        (key, true)
+    };
+    let request = ca::Request::new(&key, &args.name)?;
+    std::fs::write(&output, request.to_pem()).map_err(|e| format!("{}: {e}", output.display()))?;
+    ctx.out(
+        json!({ "name": args.name, "key_id": key.key_id(), "algorithm": key.algorithm(), "key_path": key_path, "key_generated": generated, "request_path": output }),
+        || {
+            format!(
+                "{} {}\nwrote request {}\n  key id  {}\nsend the request, not the key, to whoever issues your certificate\n",
+                if generated { "generated key" } else { "using key" },
+                key_path.display(),
+                output.display(),
+                key.key_id()
+            )
+        },
+    );
+    Ok(())
+}
+
+// ---- sign, verify ----
+
+fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
+    let key = match (&args.signer, &args.key) {
+        (Some(name), _) => {
+            let entry = ctx.dir.find(name, Some(Role::Leaf(LeafProfile::Signer)))?;
+            if !entry.has_key() {
+                return fail(format!(
+                    "the key of signer {name:?} is not in the directory; sign with --key"
+                ));
+            }
+            let key = pki::read_key(&entry.key_path)?;
+            if !entry.cert.matches_key(&key) {
+                return fail(format!(
+                    "{} is not the key of signer {name:?}",
+                    entry.key_path.display()
+                ));
+            }
+            key
+        }
+        (None, Some(path)) => pki::read_key(path)?,
+        (None, None) => {
+            let entry = ctx
+                .dir
+                .only(Role::Leaf(LeafProfile::Signer), "--signer")
+                .map_err(|e| format!("{e}; or sign with --key"))?;
+            pki::read_key(&entry.key_path)?
+        }
+    };
+    let envelope = Signer::new(key).sign_digest(read_input(&args.file)?)?;
+    let stdin = args.file == Path::new("-");
+    match (&args.output, stdin) {
+        (None, true) => print!("{}", envelope.to_json()),
+        (output, _) => {
+            let path = output
+                .clone()
+                .unwrap_or_else(|| with_suffix(&args.file, ".opki.json"));
+            if path == Path::new("-") {
+                print!("{}", envelope.to_json());
+            } else {
+                std::fs::write(&path, envelope.to_json())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                ctx.out(json!({ "signature_path": path, "key_id": envelope.key_id, "signed_at": timestamp(envelope.signed_at) }), || {
+                    format!("signed with key {}\nwrote {}\n", envelope.key_id, path.display())
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn resolver(args: &ResolverArgs) -> CliResult<Resolver> {
+    let mut builder = Resolver::builder();
+    if !args.resolvers.is_empty() {
+        builder = builder.upstreams(args.resolvers.iter().copied());
+    }
+    if args.no_dns_fallback {
+        builder = builder.no_fallback();
+    }
+    Ok(builder.build()?)
+}
+
+fn verified_json(v: &Verified) -> serde_json::Value {
+    json!({
+        "publisher": v.publisher,
+        "signed_at": timestamp(v.signed_at),
+        "signer": cert_json(&v.signer),
+        "issuer": cert_json(&v.issuer),
+        "root": cert_json(&v.root),
+    })
+}
+
+async fn verify(ctx: &Context, args: VerifyArgs) -> CliResult<()> {
+    let sig_paths = if args.sig.is_empty() {
+        if args.file == Path::new("-") {
+            return fail("--sig is required when the file is standard input");
+        }
+        vec![with_suffix(&args.file, ".opki.json")]
+    } else {
+        args.sig.clone()
+    };
+    let mut envelopes = vec![];
+    for path in &sig_paths {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        envelopes.push(Envelope::from_json(&text).map_err(|e| format!("{}: {e}", path.display()))?);
+    }
+    let digest = read_input(&args.file)?;
+
+    let mut builder = Verifier::builder();
+    match &args.trust {
+        Some(path) => {
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let snapshot =
+                DomainTrust::from_json(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            builder = builder.trust(snapshot).offline();
+            if let Some(age) = &args.max_trust_age {
+                builder = builder.max_trust_age(parse_duration(age)?);
+            }
+        }
+        None => builder = builder.resolver(resolver(&args.resolver)?),
+    }
+    let verifier = builder.build()?;
+
+    // each signature's own result, so that a failure says which one and why
+    let mut results = vec![];
+    for (path, envelope) in sig_paths.iter().zip(&envelopes) {
+        results.push((
+            path,
+            verifier
+                .verify_digest(digest, envelope, &args.publisher)
+                .await,
+        ));
+    }
+    let any_valid = results.iter().any(|(_, r)| r.is_ok());
+    let report: Vec<_> = results
+        .iter()
+        .map(|(path, r)| match r {
+            Ok(v) => json!({ "signature": path, "valid": true, "verified": verified_json(v) }),
+            Err(e) => json!({ "signature": path, "valid": false, "error": e.to_string(), "code": e.code() }),
+        })
+        .collect();
+    ctx.out(json!({ "valid": any_valid, "publisher": args.publisher, "signatures": report }), || {
+        let mut text = String::new();
+        for (path, r) in &results {
+            match r {
+                Ok(v) => text.push_str(&format!(
+                    "OK  {}\n    signed for {} by {:?} at {}\n    signer key {}\n    issuer {:?}, root {:?}\n",
+                    path.display(),
+                    v.publisher,
+                    v.signer.name(),
+                    timestamp(v.signed_at),
+                    v.signer.key_id(),
+                    v.issuer.name(),
+                    v.root.name()
+                )),
+                Err(e) => text.push_str(&format!("BAD {}\n    {e}\n", path.display())),
+            }
+        }
+        text
+    });
+    if any_valid {
+        Ok(())
+    } else {
+        fail(format!("no valid signature for {}", args.publisher))
+    }
+}
+
+// ---- dns ----
+
+fn desired(
+    ctx: &Context,
+    config: &Config,
+    ttl: Option<u32>,
+    max_value_len: usize,
+) -> CliResult<Vec<TxtRrset>> {
+    let certs = ctx.dir.certs()?;
+    if let Some(stray) = certs.iter().find(|c| c.domain() != &config.domain) {
+        return fail(format!(
+            "{} {:?} belongs to {}, but this directory is for {}",
+            stray.role(),
+            stray.name(),
+            stray.domain(),
+            config.domain
+        ));
+    }
+    Ok(dns::desired_records(
+        config.authority(),
+        &certs,
+        ttl.unwrap_or(config.ttl()),
+        max_value_len,
+    )?)
+}
+
+fn zone_file(sets: &[TxtRrset]) -> String {
+    let mut text = String::new();
+    for set in sets {
+        for value in &set.values {
+            text.push_str(&format!(
+                "{}. {} IN TXT {}\n",
+                set.name,
+                set.ttl,
+                dns::txt_presentation(value)
+            ));
+        }
+    }
+    text
+}
+
+fn changes_json(changes: &[Change]) -> serde_json::Value {
+    json!(
+        changes
+            .iter()
+            .map(|c| match c {
+                Change::Upsert(set) => json!({ "action": "upsert", "name": set.name, "ttl": set.ttl, "values": set.values }),
+                Change::Delete { name } => json!({ "action": "delete", "name": name }),
+            })
+            .collect::<Vec<_>>()
+    )
+}
+
+fn changes_text(changes: &[Change]) -> String {
+    if changes.is_empty() {
+        return "nothing to change: the zone already matches\n".into();
+    }
+    let mut text = String::new();
+    for c in changes {
+        match c {
+            Change::Upsert(set) => text.push_str(&format!(
+                "  upsert  {} ({} value(s), ttl {})\n",
+                set.name,
+                set.values.len(),
+                set.ttl
+            )),
+            Change::Delete { name } => text.push_str(&format!("  delete  {name}\n")),
+        }
+    }
+    text
+}
+
+async fn backend(args: &BackendArgs, config: Option<&Config>) -> CliResult<Route53> {
+    let name = args
+        .backend
+        .as_deref()
+        .or(config.and_then(|c| c.dns.backend.as_deref()));
+    match name {
+        Some("route53") => {
+            let zone_id = args
+                .zone_id
+                .clone()
+                .or(config.and_then(|c| c.dns.zone_id.clone()));
+            Ok(Route53::from_env(zone_id).await)
+        }
+        Some(other) => fail(format!(
+            "unknown DNS backend {other:?}: the only one so far is route53"
+        )),
+        None => fail(
+            "no DNS backend: set dns.backend in opki.pkl or pass --backend. `opki dns records` prints the records for any other provider",
+        ),
+    }
+}
+
+async fn apply(
+    ctx: &Context,
+    backend: &impl TxtBackend,
+    changes: &[Change],
+    yes: bool,
+) -> CliResult<()> {
+    if !ctx.json {
+        print!("{}", changes_text(changes));
+    }
+    if changes.is_empty() {
+        if ctx.json {
+            println!("{}", json!({ "changes": [], "applied": false }));
+        }
+        return Ok(());
+    }
+    if !yes && !confirm("Apply these changes?")? {
+        return fail("nothing was changed");
+    }
+    backend.apply(changes).await?;
+    ctx.out(
+        json!({ "changes": changes_json(changes), "applied": true }),
+        || "applied; the provider reports the changes in sync\n".into(),
+    );
+    Ok(())
+}
+
+fn trust_text(trust: &DomainTrust) -> String {
+    let mut text = format!(
+        "domain     {}\nauthority  {}\n",
+        trust.domain, trust.authority
+    );
+    for id in &trust.roots {
+        text.push_str(&format!("root       {id}\n"));
+    }
+    for cert in &trust.certs {
+        text.push_str(&format!(
+            "  {:<7} {:<24} {} until {}\n",
+            cert.role().to_string(),
+            cert.name(),
+            cert.key_id().short(),
+            timestamp(cert.not_after())
+        ));
+    }
+    text.push_str(&format!(
+        "fetched    {}\nexpires    {}\n",
+        timestamp(trust.fetched_at),
+        timestamp(trust.expires_at)
+    ));
+    text
+}
+
+async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
+    match command {
+        Dns::Records { ttl } => {
+            let config = ctx.config()?;
+            // no provider is in play, so cut for the tightest limit known (Route 53's): the
+            // records then work anywhere
+            let sets = desired(ctx, &config, ttl, 3953)?;
+            ctx.out(json!(sets), || zone_file(&sets));
+            Ok(())
+        }
+        Dns::Plan { backend: args, ttl } => {
+            let config = ctx.config()?;
+            let backend = backend(&args, Some(&config)).await?;
+            let sets = desired(ctx, &config, ttl, backend.max_value_len())?;
+            let changes = dns::plan(&backend, config.authority(), &sets).await?;
+            ctx.out(json!({ "changes": changes_json(&changes) }), || {
+                changes_text(&changes)
+            });
+            Ok(())
+        }
+        Dns::Publish {
+            backend: args,
+            ttl,
+            yes,
+        } => {
+            let config = ctx.config()?;
+            let backend = backend(&args, Some(&config)).await?;
+            let sets = desired(ctx, &config, ttl, backend.max_value_len())?;
+            let changes = dns::plan(&backend, config.authority(), &sets).await?;
+            apply(ctx, &backend, &changes, yes).await
+        }
+        Dns::Resolve {
+            domain,
+            key_ids,
+            output,
+            roots_pem,
+            resolver: args,
+        } => {
+            let resolver = resolver(&args)?;
+            let mut trust = resolver.resolve_roots(&domain).await?;
+            for id in &key_ids {
+                trust.merge(resolver.resolve_chain(&domain, id).await?)?;
+            }
+            let upstream = format!("{:?}", resolver.upstream().await).to_lowercase();
+            if let Some(path) = &output {
+                std::fs::write(path, trust.to_json())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            if let Some(path) = &roots_pem {
+                std::fs::write(path, trust.roots_pem())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            ctx.out(json!({ "trust": trust, "upstream": upstream }), || {
+                format!(
+                    "{}resolved through the {upstream} resolver(s), validated locally\n",
+                    trust_text(&trust)
+                )
+            });
+            Ok(())
+        }
+        Dns::Refresh {
+            snapshot,
+            resolver: args,
+        } => {
+            let text = std::fs::read_to_string(&snapshot)
+                .map_err(|e| format!("{}: {e}", snapshot.display()))?;
+            let old = DomainTrust::from_json(&text)
+                .map_err(|e| format!("{}: {e}", snapshot.display()))?;
+            let fresh = resolver(&args)?.refresh(&old).await?;
+            pki::replace(&snapshot, &fresh.to_json())?;
+            let dropped: Vec<&Certificate> = old
+                .certs
+                .iter()
+                .filter(|c| fresh.cert(&c.key_id()).is_none())
+                .collect();
+            ctx.out(json!({ "trust": fresh, "dropped": dropped.iter().map(|c| cert_json(c)).collect::<Vec<_>>() }), || {
+                let mut text = trust_text(&fresh);
+                for c in &dropped {
+                    text.push_str(&format!("dropped {} {:?} ({}): no longer published\n", c.role(), c.name(), c.key_id()));
+                }
+                text
+            });
+            Ok(())
+        }
+        Dns::Delegate {
+            domain,
+            to,
+            backend: args,
+            ttl,
+            yes,
+        } => delegate(ctx, &domain, &to, &args, ttl, yes).await,
+    }
+}
+
+async fn delegate(
+    ctx: &Context,
+    domain: &Domain,
+    to: &Domain,
+    args: &BackendArgs,
+    ttl: u32,
+    yes: bool,
+) -> CliResult<()> {
+    if domain == to {
+        return fail("a domain cannot delegate to itself");
+    }
+    let record = dns::delegate_record(domain, to, ttl);
+    if args.backend.is_none() {
+        ctx.out(json!(record), || zone_file(std::slice::from_ref(&record)));
+        return Ok(());
+    }
+    let backend = backend(args, None).await?;
+    let existing = backend
+        .list(&record.name)
+        .await?
+        .into_iter()
+        .find(|s| s.name == record.name);
+    if let Some(existing) = &existing {
+        if let Ok(dns::Published::Roots(_)) = dns::parse_published(domain, existing) {
+            return fail(format!(
+                "{} holds root records: a domain either publishes its own roots or delegates, never both",
+                record.name
+            ));
+        }
+        if existing.values == record.values && existing.ttl == record.ttl {
+            return apply(ctx, &backend, &[], yes).await;
+        }
+    }
+    apply(ctx, &backend, &[Change::Upsert(record)], yes).await
+}
