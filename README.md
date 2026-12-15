@@ -185,8 +185,8 @@ Verification proves that a signer certified for the publisher signed these bytes
 is one you should accept is your decision: compare it with what you expected before trusting the result.
 
 Underneath are pure functions with no clock and no I/O, `sign_digest` and `verify_digest`, and the
-`ca` and `dns` modules for authoring certificates and publishing records. The API is outlined in
-[Design.md](Design.md#library-api).
+`ca` and `dns` modules for authoring certificates and publishing records. `cargo doc --no-deps --open`
+shows the whole API; [Design.md](Design.md#library-api) explains why it has the shape it does.
 
 ## DNS and DNSSEC
 

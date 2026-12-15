@@ -1,7 +1,9 @@
 # DESIGN
 
-Status: draft for discussion. Nothing here is implemented yet. Undecided items are listed under
-"Open questions".
+This describes opki as built: what it does, the formats and rules other implementations have to follow,
+the shape of the library and the command line, and why it is the way it is. The "Formats" section is
+normative. Version 1 is implemented in full; what is deliberately left for later is marked as such and
+collected under "Not built".
 
 ### Goal
 
@@ -17,8 +19,8 @@ metadata. A domain acting in that role is called a **publisher**; everywhere els
 **domain**. The design keeps key distribution separate from that use so that others can be added later
 without changing how certificates are published or found (see "Layers").
 
-It is a Rust library first, with an `opki` CLI as a thin front end. A Go port follows later, so the
-"Formats" section is written as a spec: two implementations that follow it must interoperate.
+It is a Rust library first, with an `opki` CLI as a thin front end. A Go port is to follow, so the
+"Formats" section is written as a spec and `testdata/vectors` holds the cases both must agree on.
 
 ### How it works
 
@@ -30,8 +32,8 @@ It is a Rust library first, with an `opki` CLI as a thin front end. A Go port fo
 3. Signing produces a small JSON **signature envelope**: the signature and the id of the key that made
    it. It carries no certificates.
 4. A verifier is told which publisher to check against. It looks up the signer's certificate by that id
-   under the publisher's domain (or wherever that domain delegates to), follows it to the issuer and the root the same way, all with DNSSEC
-   validation, then checks the chain and the signature. Every certificate in the chain must carry the
+   under the publisher's domain (or wherever that domain delegates to), follows it to the issuer and the
+   root the same way, all with DNSSEC validation, then checks the chain and the signature. Every certificate in the chain must carry the
    publisher's domain name. A previously saved snapshot can stand in for the lookups.
 5. A domain that does not run its own PKI can **delegate** hosting of it. An operator generates a root
    and issuer for that domain and publishes them, with its signers, under a name in the operator's own
@@ -135,6 +137,9 @@ None of these is quantum-safe. Post-quantum certificates are v2 (see "Post-quant
 
 Private keys on disk are unencrypted PKCS#8 PEM, written with mode 0600.
 
+In certificates, signatures follow X.509: ECDSA there is ASN.1 DER, not the fixed-width form the envelope
+uses. One key produces both.
+
 ### Certificate profile
 
 X.509 v3. Role is derived from the extensions below, never from subject fields.
@@ -160,7 +165,8 @@ X.509 v3. Role is derived from the extensions below, never from subject fields.
 - The chain is ordinary X.509, so standard tooling can parse and path-validate it; nothing in the profile
   is opki-specific. The root's name constraint means that even if someone adds it to a general-purpose
   trust store, it cannot vouch for names outside its own domain.
-- Serial numbers are 128 random bits. The CN is a human label only (`root`, `release-2027`,
+- Serial numbers are 16 bytes from a random source, with the top bit clear and the next one set, so they
+  are always positive and always the same length: 126 random bits. The CN is a human label only (`root`, `release-2027`,
   `ci@platform.engineering`); nothing is decided from it. Exactly one SAN entry is allowed.
 
 ### Certificate signing requests
@@ -248,9 +254,11 @@ name.
   one.
 - A domain chooses the part size to fit its DNS provider. Route53 allows 4,000 characters per TXT
   value counted in its quoted form, which leaves 3,953 characters of content, and 32,000 characters per
-  record set, which is seven such parts (a certificate of about 20 KB). Every v1 certificate fits in one part: an Ed25519 certificate is about 550 base64 characters, an
-  RSA-4096 one about 1,900. The multi-part form exists so that larger certificates can be published later
-  without a format change, and verifiers must accept any `n`.
+  record set, which is seven such parts (a certificate of about 20 KB). Every v1 certificate fits in one
+  part: an Ed25519 signer is about 560 characters as a record value and an RSA-3072 one about 1,520. The
+  multi-part form exists so that larger certificates can be published later without a format change.
+  A reader accepts any `n` up to 64.
+- Part numbers are plain decimal: no sign, no leading zero.
 - RSA answers exceed one UDP packet and are fetched over TCP.
 
 **Root records.** `_opki.<authority>` lists the KeyIds of the domain's roots. A self-signed certificate is a
@@ -270,7 +278,9 @@ An `_opki` name holds either root records or a single delegate record, never bot
 - **A certificate must stay published for as long as signatures that depend on it should verify**,
   including after it expires. An expired certificate can no longer make new signatures, but the ones it
   made while valid still verify.
-- Records with an unknown `v` or `k` are ignored, so the format can grow.
+- Records with an unknown `v` or `k` are ignored, so the format can grow, as are TXT records at the
+  name that are not opki's at all. A record that is opki's and malformed is an error, not ignored. Within
+  a record, unknown tags are ignored, a tag given twice is an error, and a trailing `;` is allowed.
 
 ### Delegation
 
@@ -335,7 +345,7 @@ Consequences:
 
 ### Post-quantum (v2)
 
-v1 is classical throughout. Post-quantum certificates (ML-DSA, RFC 9881) are deferred to v2, to be done
+v1 is classical throughout. Post-quantum certificates (ML-DSA, RFC 9881) are left for v2, to be done
 when DNSSEC itself is post-quantum. opki distributes keys through DNS, so until zones and the DNS root
 are signed with a post-quantum algorithm, an attacker able to break classical signatures could forge the
 DNS answers anyway, and post-quantum certificates on their own would not change what a verifier can rely
@@ -353,7 +363,7 @@ What v1 does so that v2 is an addition and not a redesign:
 
 **Planned for v2: a blockchain backend.** Alongside post-quantum certificates, v2 is planned to add a
 backend that publishes and looks up certificates on a blockchain system, as a distribution channel next
-to DNS. Which network is to be decided. Nothing in v1 is built for it, and two parts of v1 are DNS-shaped
+to DNS. Which network has not been decided. Nothing in v1 is built for it, and two parts of v1 are DNS-shaped
 and will need generalising when it is designed: the publishing trait works in TXT record sets, and lookup
 and trust both rest on DNSSEC validation. The parts that carry over unchanged are the certificate
 profile, KeyIds, the signature envelope and the verification steps, none of which mention DNS.
@@ -362,11 +372,35 @@ What v2 will have to deal with: because validity is checked at `signed_at`, whic
 broken classical key can forge backdated signatures indefinitely. Classical certificates therefore have
 to be unpublished, and artifacts that still matter re-signed, before such attacks are practical.
 
+### Trust snapshot
+
+What was looked up for one domain, as JSON. It is what verification runs against, what a verifier caches
+and what `opki dns resolve -o` writes.
+
+```json
+{
+  "domain": "acme.com",
+  "authority": "acme-com.hosted.platform.engineering",
+  "roots": ["<KeyId>", "..."],
+  "certs": ["<base64 DER certificate>", "..."],
+  "fetched_at": "2026-12-14T15:04:05Z",
+  "expires_at": "2026-12-14T15:09:05Z"
+}
+```
+
+- `authority` equals `domain` unless the domain delegates.
+- `roots` is the root list published at the authority. `certs` is whatever was fetched, in no particular
+  order, at most one per key.
+- The times are RFC 3339. `expires_at` is `fetched_at` plus the smallest TTL among the answers used.
+- Merging two snapshots of the same domain and authority: the newer one's root list wins, a certificate
+  replaces an older one for the same key, and the result takes the earlier `fetched_at` and the earlier
+  `expires_at`, so merging never makes anything look fresher than it is.
+
 ### Verification algorithm
 
 Inputs: artifact digest, envelope, expected publisher, a `DomainTrust` for that publisher, a policy.
 
-1. `envelope.v == 1`; `envelope.digest` equals the artifact digest. The snapshot's domain equals the
+1. `envelope.v == 1` (checked when the envelope is read); `envelope.digest` equals the artifact digest. The snapshot's domain equals the
    expected publisher.
 2. Find the chain in the snapshot: the signer is the certificate whose KeyId is `envelope.key_id`; the
    issuer is the one whose KeyId is the signer's authorityKeyIdentifier; the root is the one whose KeyId
@@ -387,7 +421,13 @@ Inputs: artifact digest, envelope, expected publisher, a `DomainTrust` for that 
    a maximum age (for offline use), the snapshot is not older than that.
 8. `sig` verifies over the preimage under the signer's public key.
 
-Any failure is a rejection with a specific error; there is no partial success.
+Any failure is a rejection with a specific error; there is no partial success. Each error has a stable
+code (`digest-mismatch`, `certificate-not-found`, `root-not-listed`, `publisher-mismatch`, `chain`,
+`algorithm-mismatch`, `signed-in-future`, `not-valid-at-signing`, `trust-expired`, `trust-too-old`,
+`bad-signature`, and so on) which the test vectors name and another implementation has to reproduce.
+
+In the Rust implementation the profile half of step 3 happens earlier: a certificate that does not match
+its profile row cannot be parsed at all, so one never reaches a snapshot.
 
 **Where the publisher comes from.** A signature does not name it, so the caller always supplies it. A
 consumer such as orbital takes it from the signed content itself (a manifest header's publisher field) or
@@ -429,6 +469,9 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
 - Resolving a chain for a domain and a KeyId is: read `_opki.<domain>`; if it is a delegate record, switch
   to the authority and read its `_opki` name, which must hold roots; then fetch the signer by KeyId, the
   issuer it names, and the root that issuer names. Up to five lookups, all cacheable.
+- Looking up a domain without an envelope in hand reads the root list the same way and then fetches
+  each listed root's certificate. A root that is listed but not published is skipped: it cannot anchor
+  anything.
 - No validated root list means the domain has no opki trust: the lookup fails, it does not return an
   empty snapshot.
 - The snapshot's expiry is the smallest TTL among all answers used. How quickly a revocation reaches
@@ -439,12 +482,14 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
 One crate, `opki`. Core code is synchronous and does no I/O. Anything touching the network is async
 (tokio) and behind a feature.
 
-| Feature   | Adds                                             | Default |
-|-----------|--------------------------------------------------|---------|
-| (none)    | types, authoring, sign, verify, record encoding  | yes     |
-| `dns`     | DNSSEC-validating resolver, `Verifier`           | yes     |
-| `route53` | Route53 publishing backend                       | no      |
-| `cli`     | the `opki` binary (pulls in `dns`, `route53`, Pkl) | yes     |
+| Feature   | Adds                                                              | Default      |
+|-----------|-------------------------------------------------------------------|--------------|
+| (none)    | types, authoring, sign, verify, `Verifier`, record encoding and planning, lookup logic | always |
+| `dns`     | the DNSSEC-validating `dns::Resolver` and `Verifier::new()`       | through `cli` |
+| `route53` | the Route53 publishing backend                                    | through `cli` |
+| `cli`     | the `opki` binary (pulls in `dns`, `route53` and Pkl)             | yes          |
+
+A library consumer that only verifies depends on opki with `default-features = false, features = ["dns"]`.
 
 There are two levels. The **high-level API** is `Signer` and `Verifier`: bytes in, envelope out, and
 envelope plus publisher in, verdict out. It is what a consumer such as orbital calls. Everything below it
@@ -463,175 +508,8 @@ let valid = verifier.verify_any(&artifact, &envelopes, &publisher).await?;   // 
 verifier.refresh(&publisher).await?;                          // pick up revocations now
 ```
 
-Shape (names are the proposal; signatures abbreviated):
-
-```rust
-// ---- high level ----
-
-pub struct Signer;          // holds a signing key and nothing else
-impl Signer {
-    pub fn new(key: impl SigningKey + 'static) -> Signer;
-    pub fn from_key_pem(pkcs8_pem: &str) -> Result<Signer>;
-    pub fn key_id(&self) -> KeyId;
-    pub fn sign(&self, artifact: &[u8]) -> Result<Envelope>;            // hashes, stamps now, signs
-    pub fn sign_reader(&self, artifact: impl Read) -> Result<Envelope>; // for large artifacts
-    pub fn sign_digest(&self, digest: Digest) -> Result<Envelope>;      // already hashed
-}
-
-pub struct Verifier;        // resolver + in-memory trust cache + policy; cheap to clone, share one
-impl Verifier {
-    pub fn new() -> Result<Verifier>;               // feature "dns": system resolvers, default policy
-    pub fn builder() -> VerifierBuilder;            // .resolver(impl dns::Lookup)
-                                                    // .max_clock_skew(d) .max_trust_age(d)
-                                                    // .trust(snapshot)  seed the cache (repeatable)
-                                                    // .offline()        never touch the network
-    pub async fn verify(&self, artifact: &[u8], envelope: &Envelope,
-                        publisher: &Domain) -> Result<Verified>;
-    pub async fn verify_reader(&self, artifact: impl Read, envelope: &Envelope,
-                               publisher: &Domain) -> Result<Verified>;
-    pub async fn verify_digest(&self, digest: Digest, envelope: &Envelope,
-                               publisher: &Domain) -> Result<Verified>;
-    // several signatures over one artifact: every envelope that verifies, in input order.
-    // Ok means at least one did; Err(Error::NoValidSignature) carries each envelope's failure.
-    pub async fn verify_any(&self, artifact: &[u8], envelopes: &[Envelope],
-                            publisher: &Domain) -> Result<Vec<Verified>>;
-    pub async fn verify_any_digest(&self, digest: Digest, envelopes: &[Envelope],
-                                   publisher: &Domain) -> Result<Vec<Verified>>;
-
-    pub fn trust(&self, publisher: &Domain) -> Option<DomainTrust>;   // what is cached, to persist
-    // re-resolve everything cached for a publisher now, dropping what is no longer published
-    pub async fn refresh(&self, publisher: &Domain) -> Result<DomainTrust>;
-}
-
-// ---- low level ----
-
-// identity
-pub struct Domain(/* normalised DNS name */);       // FromStr, Display, serde
-pub struct KeyId([u8; 32]);                         // FromStr/Display as hex, short(), serde
-pub enum Algorithm { Ed25519, EcdsaP256, RsaSha256 }   // non_exhaustive: v2 adds ML-DSA
-pub enum Role { Root, Issuer, Leaf(LeafProfile) }
-pub enum LeafProfile { Signer }                     // non_exhaustive: a new use adds a variant
-
-// keys and certificates
-pub struct PrivateKey;      // generate(alg), from_pkcs8_pem, to_pkcs8_pem
-pub trait SigningKey {      // implemented by PrivateKey; later by KMS/HSM keys
-    fn algorithm(&self) -> Algorithm;
-    fn public_key_der(&self) -> Vec<u8>;
-    fn key_id(&self) -> KeyId;
-    fn sign(&self, message: &[u8]) -> Result<Vec<u8>, Error>;
-}
-pub struct Certificate;     // from_pem, from_der, to_pem, to_der, role(), key_id(), issuer_key_id(),
-                            // domain(), name(), algorithm(), not_before(), not_after()
-impl Certificate {
-    pub fn matches_key(&self, key: &dyn SigningKey) -> bool;   // the certificate is for this key
-}
-
-// authoring
-pub mod ca {
-    pub struct Params { pub name: Option<String>,             // required, except from a Request
-                        pub validity: Option<Duration>,       // default per role
-                        pub not_before: Option<OffsetDateTime> }   // default now
-                            // Params::named("release").validity(d).not_before(t)
-    pub fn root(domain: &Domain, key: &dyn SigningKey, p: Params) -> Result<Certificate>;
-    pub fn issuer(root: &Certificate, root_key: &dyn SigningKey,
-                  subject_public_key_der: &[u8], p: Params) -> Result<Certificate>;
-    pub fn signer(issuer: &Certificate, issuer_key: &dyn SigningKey,
-                  subject_public_key_der: &[u8], p: Params) -> Result<Certificate>;
-
-    pub struct Request;     // PKCS#10: new(key: &dyn SigningKey, name: &str), from_pem, to_pem,
-                            // name(), public_key_der(); parsing verifies the self-signature
-    pub fn issuer_from_request(root: &Certificate, root_key: &dyn SigningKey,
-                               req: &Request, p: Params) -> Result<Certificate>;
-    pub fn signer_from_request(issuer: &Certificate, issuer_key: &dyn SigningKey,
-                               req: &Request, p: Params) -> Result<Certificate>;
-
-    // renewal: same key, subject and notBefore; new notAfter and serial. Needs only the parent's key.
-    pub fn renew(cert: &Certificate, parent: &Certificate, parent_key: &dyn SigningKey,
-                 not_after: OffsetDateTime) -> Result<Certificate>;   // for a root, parent is itself
-}
-
-// signing: needs only the key; the caller supplies the time
-pub struct Digest([u8; 64]);                        // Digest::of(bytes), Digest::from_reader(r)
-pub struct Envelope { /* the JSON above */ }        // serde, to_json, from_json
-pub fn sign_digest(digest: Digest, key: &dyn SigningKey,
-                   signed_at: OffsetDateTime) -> Result<Envelope>;
-
-// verifying
-pub struct DomainTrust {                            // serde: this is the cacheable snapshot
-    pub domain: Domain,
-    pub authority: Domain,                          // where the records were found; == domain unless delegated
-    pub roots: BTreeSet<KeyId>,                     // the authority's root list
-    pub certs: Vec<Certificate>,                    // whatever was fetched
-    pub fetched_at: OffsetDateTime,
-    pub expires_at: OffsetDateTime,
-}
-impl DomainTrust {
-    pub fn merge(&mut self, other: DomainTrust) -> Result<()>;   // same domain; grows a cache
-    pub fn roots_pem(&self) -> String;                           // for other X.509 software
-}
-pub struct VerifyPolicy { pub now: OffsetDateTime,          // only for the future-date and age checks
-                          pub max_clock_skew: Duration,     // default 5 minutes
-                          pub max_trust_age: Option<Duration> }   // None: honour expires_at
-pub struct Verified { pub publisher: Domain, pub signer: Certificate,
-                      pub issuer: Certificate, pub root: Certificate, pub signed_at: OffsetDateTime }
-pub fn verify_digest(digest: Digest, envelope: &Envelope, publisher: &Domain,   // pure: no clock, no I/O
-                     trust: &DomainTrust, policy: &VerifyPolicy) -> Result<Verified>;
-
-// dns: record encoding (always available)
-pub mod dns {
-    pub struct TxtRrset { pub name: String, pub ttl: u32, pub values: Vec<String> }
-    pub fn opki_name(domain: &Domain) -> String;                        // _opki.<domain>
-    pub fn cert_name(authority: &Domain, key_id: &KeyId) -> String;     // <short-id>._opki.<authority>
-    pub fn desired_records(authority: &Domain, certs: &[Certificate],   // certs name their own domain
-                           ttl: u32, max_value_len: usize) -> Result<Vec<TxtRrset>>;
-    pub fn delegate_record(domain: &Domain, authority: &Domain, ttl: u32) -> TxtRrset;
-    pub enum Published { Roots(BTreeSet<KeyId>), Delegate(Domain) }
-    pub fn parse_published(domain: &Domain, rrset: &TxtRrset) -> Result<Published>;
-    pub fn parse_cert(expected: &KeyId, rrset: &TxtRrset) -> Result<Certificate>;
-
-    // resolving: generic over anything that answers validated TXT queries
-    pub enum TxtAnswer { Records { values: Vec<String>, ttl: u32 }, Absent { ttl: u32 } }   // Absent = proven
-    pub trait Lookup { fn txt(&self, name: &str) -> /* future of */ Result<TxtAnswer>; }
-    pub async fn resolve_roots(l: &dyn Lookup, d: &Domain, now: OffsetDateTime) -> Result<DomainTrust>;
-    pub async fn resolve_chain(l: &dyn Lookup, d: &Domain, signer: &KeyId,
-                               now: OffsetDateTime) -> Result<DomainTrust>;
-    pub async fn refresh(l: &dyn Lookup, trust: &DomainTrust, now: OffsetDateTime) -> Result<DomainTrust>;
-
-    // feature "dns": the DNSSEC-validating Lookup, with the same three as methods
-    pub struct Resolver;                            // Resolver::new(): system resolvers, probed, with
-                                                    //   public fallback (see "DNS lookup rules")
-                                                    // Resolver::builder()
-                                                    //   .upstreams(addrs)   use exactly these, no probe
-                                                    //   .fallback(addrs)    replace the fallback list
-                                                    //   .no_fallback()      system resolvers or fail
-                                                    //   .timeout(d)         per attempt, default 2s
-    impl Resolver {
-        pub async fn resolve_roots(&self, d: &Domain) -> Result<DomainTrust>;   // authority, roots
-        pub async fn resolve_chain(&self, d: &Domain, signer: &KeyId) -> Result<DomainTrust>;
-        pub async fn refresh(&self, trust: &DomainTrust) -> Result<DomainTrust>;   // same contents, re-read
-    }                                               // all follow one delegation hop
-
-    // publishing
-    pub enum Change { Upsert(TxtRrset), Delete { name: String } }
-    pub trait TxtBackend {                          // async; the abstraction over DNS providers
-        fn max_value_len(&self) -> usize;           // content chars per value: 3953 for Route53
-        fn max_rrset_len(&self) -> usize;           // all values of one RRset: 7 * 3953 for Route53
-        async fn list(&self, under: &str) -> Result<Vec<TxtRrset>>;   // every TXT RRset below a name
-        async fn apply(&self, changes: &[Change]) -> Result<()>;
-    }
-    pub async fn plan(backend: &impl TxtBackend, authority: &Domain,
-                      desired: &[TxtRrset]) -> Result<Vec<Change>>;
-    pub struct MemoryBackend;                       // an in-memory zone, for tests and dry runs
-
-    // feature "route53"
-    pub struct Route53;                             // Route53::new(aws_config, zone_id: Option<..>)
-}
-
-pub enum Error { /* one variant per verification step and per failure class; non_exhaustive */ }
-impl Error { pub fn code(&self) -> &'static str; }   // stable kebab-case name, e.g. "root-not-listed"
-```
-
-Notes on the shape:
+The API itself is documented in the code: `cargo doc --no-deps --open`. What follows is the reasoning
+behind its shape.
 
 - **`Signer` and `Verifier` are the front door.** `Signer::sign` is `Digest::of`, the current time and
   `sign_digest`. `Verifier::verify` hashes the artifact, takes the chain for `envelope.key_id` from its
@@ -667,14 +545,21 @@ Notes on the shape:
   Splitting values into 255-byte strings and provider quoting is the backend's job.
 - **Publishing is plan then apply.** `desired_records` is pure. `plan` lists what is under
   `_opki.<authority>`, and produces upserts for what is missing or different and deletes for what should no
-  longer be there, which is how a revocation reaches DNS. The CLI shows the plan before applying, and
+  longer be there, which is how a revocation reaches DNS. It deletes only record sets that hold opki
+  records, leaves any other TXT record under the name alone, and checks every record against the
+  backend's two size limits before anything is submitted. The CLI shows the plan before applying, and
   tests need no AWS.
 - **`DomainTrust` is the seam for persistence.** opki keeps no store on disk. A consumer that wants one
   (orbital's "trust store") saves `Verifier::trust(publisher)` wherever it likes and seeds the next
   `Verifier` with `.trust(snapshot)`. Offline verification works for any signer already in a seeded
   snapshot.
 - **`SigningKey` is a trait** so a KMS or HSM key can be added without touching `ca` or `Signer`.
-- Route53 finds the hosted zone by longest-suffix match on the record name unless a zone id is given.
+- **A `Certificate` value always matches the profile.** Parsing enforces it, so no later code has to ask
+  whether a certificate is well-formed for its role, and every `ca` function parses what it issued and
+  checks it against its parent before returning it.
+- Route53 finds the hosted zone by longest-suffix match on the record name among the account's public
+  zones unless a zone id is given, waits for each change to report in sync (about 25 seconds), and
+  defaults the SDK's region to `us-west-2` when none is configured.
 
 ## CLI
 
@@ -800,8 +685,14 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   ones are replaced. It needs no PKI directory.
 - `sign` and `verify` are thin wrappers over the library's `Signer` and `Verifier`; `--trust` maps to a
   seeded, offline `Verifier`.
-- Global: `--json` for machine-readable output; flags have `OPKI_*` env equivalents; `sign`/`verify`
-  accept `-` for stdin.
+- With no `--signer` and no `--key`, `sign` uses the directory's signer if there is exactly one.
+- Global: `--json` for machine-readable output, errors included. `sign`/`verify` accept `-` for stdin.
+- Environment equivalents: `OPKI_DIR`, `OPKI_JSON`, `OPKI_ALG`, `OPKI_KEY`, `OPKI_PUBLISHER`,
+  `OPKI_RESOLVER`, `OPKI_NO_DNS_FALLBACK`, `OPKI_DNS_BACKEND`, `OPKI_DNS_ZONE_ID`.
+- `opki.pkl` is read strictly: a field it does not know is an error, so a misspelt one is not silently
+  ignored.
+- Nothing is overwritten: creating a certificate or key under a name that exists is refused. `ca renew`
+  is the one command that replaces a file.
 
 ## Decisions
 
@@ -879,78 +770,92 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
 - **One crate with features.** A workspace split (`opki`, `opki-route53`, `opki-cli`) only if the AWS
   dependency weight becomes a problem for library users.
 - **No managed store**, per scope.
+- **Errors have stable codes.** Messages are for people and may change; `Error::code` is what the test
+  vectors, `--json` output and another implementation are held to.
+- **One attempt at a DNS query gets two seconds, and a failing system resolver is demoted.** A healthy
+  validated lookup takes well under two seconds even with nothing cached. Waiting longer only delays the
+  move to the fallback, and once the system resolvers have failed a lookup the fallback answered, asking
+  them first again would pay that wait every time.
 
-## Open questions
+## Implementation notes
 
-None for v1.
+What opki is built on, and what building it showed that is not obvious from the formats.
 
-For v2: which blockchain network the planned backend targets (see "Post-quantum (v2)").
+| Part | Crate |
+|---|---|
+| Signing, verifying, key generation, hashing | `aws-lc-rs` |
+| Issuing certificates and requests | `rcgen` (with `aws_lc_rs`) |
+| Parsing certificates and requests | `x509-parser` |
+| DNSSEC-validating resolver | `hickory-resolver` (`dnssec-aws-lc-rs`) |
+| Route53 | `aws-sdk-route53`, `aws-config` |
+| `opki.pkl` | `pklr` (pure Rust; local files only, no HTTP or package fetching) |
+| Command line | `clap` |
 
-## Spikes
+**DNSSEC**
 
-Assumptions the design leans on, tested with throwaway code before implementation. Crate versions are
-the ones tested.
+- With validation on, every record in an answer carries a proof. A TXT answer from a signed zone is
+  secure; from an unsigned zone it is insecure and still returned, so opki requires secure itself.
+- A missing name in a signed zone comes back as "no records" with secure NSEC or NSEC3 records in the
+  authority section: that is proven absence. In an unsigned zone the authority section is insecure: that
+  is "this domain has no DNSSEC", which is an error (`unsigned`), not absence. A denial that does not
+  validate is a failed lookup (`bogus`).
+- Validation is local. With a made-up root trust anchor, names that otherwise validate all fail: the
+  upstream resolver is only a transport.
+- Negative answers carry no TTL in the resolver's result; a proven absence takes its lifetime from the
+  SOA in the authority section.
+- A broken local resolver is the normal case, not the exception. Through a home router and a VPN
+  forwarder, every validated lookup failed (truncated answers with no TCP). GitHub's hosted runners pass
+  the probe and then time out on large answers. Both are what the probe, the fallback, the per-lookup
+  retry and the demotion in "DNS lookup rules" are for.
+- `hickory-proto` needs `critical-section` with its `std` feature enabled by the final crate, or linking
+  fails. The `dns` feature carries that dependency for this reason alone.
 
-| Spike | Result | Crates |
-|---|---|---|
-| Local DNSSEC validation, proven absence | passed | `hickory-resolver` 0.26.4 (`dnssec-aws-lc-rs`) |
-| Certificate profile, three algorithms, from a CSR | passed | `rcgen` 0.14.12 (`aws_lc_rs`), `x509-parser` 0.18.1 |
-| Crypto backend, RSA key generation included | passed | `aws-lc-rs` 1.x |
-| Go and OpenSSL accept the chains | passed | Go 1.26 `crypto/x509`, OpenSSL 4.1 |
-| `pklr` evaluates `opki.pkl` | passed | `pklr` 7.0.1 |
-| Route53 TXT round trip | passed | `aws-sdk-route53` 1.142 |
+**Certificates and keys**
 
-What each one showed, and what it means for the implementation:
+- `rcgen` produces every row of the profile table, including a subjectKeyIdentifier and
+  authorityKeyIdentifier that opki chooses, issuing from a parsed request, and signing through a key
+  that is not an `rcgen` key pair (which is how `SigningKey` plugs in).
+- A signer certificate is 399 bytes (Ed25519), 463 (P-256) or 1,115 (RSA-3072).
+- One key signs in two ECDSA encodings: ASN.1 DER for certificates, fixed-width `r || s` for envelopes.
+  A `SigningKey` backed by a KMS gets DER back and has to convert for envelopes.
+- RSA key generation takes well under a second at 3072 bits.
+- OpenSSL (`-x509_strict -purpose codesign -verify_hostname`) and Go (`Verify` with the domain and the
+  code-signing EKU) accept chains in all three algorithms and reject them for another domain. A test
+  runs the OpenSSL check, and also has OpenSSL load the keys, verify a request and verify envelope
+  signatures.
 
-- **DNSSEC.** With validation on, every answer record carries a proof. A TXT answer from a signed zone
-  is `Secure`; from an unsigned zone it is `Insecure` and still returned, so opki must require `Secure`
-  itself. A missing name in a signed zone comes back as "no records" with `Secure` NSEC or NSEC3 records
-  in the authority section (seen for both, and for NXDOMAIN and NODATA): that is proven absence. In an
-  unsigned zone the authority section is `Insecure`: that is "this domain has no DNSSEC", not absence. A
-  denial that does not validate is a distinct bogus error.
-- **Validation is local.** With a made-up root trust anchor, names that validated before all fail. The
-  upstream resolver is only a transport; its `AD` bit is not what is trusted.
-- **A broken local resolver is the normal case, not the exception.** Run against the system resolvers
-  of the development machine (a home router and a VPN forwarder), the same lookups all failed: truncated
-  answers with no TCP, and "validation failed" for a name that is provably absent. This is what the
-  probe-and-fall-back rule in "DNS lookup rules" is for. Still to try: whether port 53 to the public
-  resolvers is itself intercepted on some networks, in which case DNS over TLS to the same resolvers is
-  the next step.
-- **Negative answers carry no TTL** in the resolver's result. A proven absence takes its lifetime from
-  the SOA in the authority section.
-- **Build note.** `hickory-proto` needs `critical-section` with its `std` feature enabled by the final
-  crate, or linking fails.
-- **Certificate profile.** `rcgen` produces every row of the profile table: critical basicConstraints,
-  keyUsage and nameConstraints; a subjectKeyIdentifier we choose (the 32-byte KeyId); an
-  authorityKeyIdentifier equal to the parent's KeyId with no issuer or serial fields; 128-bit serials.
-  Issuing from a parsed PKCS#10 request works, as does signing through a key that is not an `rcgen` key
-  pair (the hook for `SigningKey`), and renewal with the same key and `notBefore`.
-- **Sizes.** A signer certificate is 399 bytes (Ed25519), 463 (P-256) and 1,115 (RSA-3072), so 562 to
-  1,518 characters as a TXT value: one part each, as the design assumes.
-- **Interop.** OpenSSL (`-x509_strict -purpose codesign -verify_hostname`) and Go (`Verify` with the
-  domain and the code-signing EKU) accept all three chains, and Go rejects them for another domain.
-- **Route53 round trip.** Run against a DNSSEC-signed test zone. A TXT record set written through the
-  API reads back byte-identical through the API and through locally validated DNS, as one value and as
-  two and four values of maximum size. Deleting it leaves a proven absence. Zone lookup by name works.
-- **Route53's real limits.** The 4,000-character limit is on the value as submitted: content cut into
-  255-byte strings, each in quotes, separated by spaces. That overhead is 47 characters at full size, so
-  the most content one value holds is 3,953 characters (3,954 is rejected). A record set is limited to
-  32,000 characters in total: four full values were accepted and eight rejected, so seven should be the ceiling (five to seven were
-  not tried).
-  `plan` must check a certificate against both limits before submitting.
-- **Values come back in no particular order**, which the `p=<i>/<n>` numbering already handles.
-- **Route53 changes take about 25 seconds** to report in sync. `dns publish` should wait for that before
-  saying it is done, and the post-publish check should come after it.
-- **The AWS SDK needs a region** even though Route53 is global; a profile without one fails. The
-  backend defaults to `us-west-2` when none is configured. The choice affects nothing but SDK
-  configuration: whatever the region, calls go to the one global endpoint (`route53.amazonaws.com`) and
-  are signed for `us-east-1`, where Route53's control plane lives.
-- **One key, two ECDSA encodings.** X.509 requires ECDSA certificate signatures in ASN.1 DER; the
-  envelope uses fixed-width `r || s`. The same PKCS#8 key signs both ways with `aws-lc-rs`. A `SigningKey`
-  backed by a KMS will get DER back and has to convert for envelopes.
-- **RSA key generation** takes well under a second at 3072 bits with `aws-lc-rs`, which also loads the
-  generated PKCS#8 for signing and verifies from the public key alone. No second crypto backend is
-  needed.
+**Route53**
+
+- A TXT record set written through the API reads back byte-identical through the API and through
+  validated DNS, and values come back in no particular order.
+- The 4,000-character limit is on a value as submitted: content cut into 255-byte strings, each quoted,
+  separated by spaces. That leaves 3,953 characters of content (3,954 is rejected). A record set is
+  limited to 32,000 characters: four full values were accepted and eight rejected, so seven is taken as
+  the ceiling without five to seven having been tried.
+- Changes take about 25 seconds to report in sync.
+- The SDK needs a region even though Route53 is global. Whatever the region, calls go to the one global
+  endpoint and are signed for `us-east-1`, where Route53's control plane lives.
+
+**Testing**
+
+- Everything pure is tested without a network, including the `Verifier` and the lookup logic, which run
+  against a fake zone, and the command line, which runs end to end against a temporary directory.
+- Tests against real DNS and a real Route53 zone (`test.opki.platform.engineering`, DNSSEC-signed) are
+  ignored by default. They publish a hierarchy under a hosted authority with a delegate record, verify
+  through DNS, revoke, and see the revocation.
+- CI runs format, lint on each feature set, the tests on Linux and macOS and a dependency audit on every
+  push, and the live tests nightly.
+
+## Not built
+
+- **A Go implementation.** The formats and vectors are written for it.
+- **Post-quantum certificates and a blockchain backend** (v2; see "Post-quantum (v2)").
+- **Keys in a KMS or HSM, and passphrase-encrypted key files.** `SigningKey` is the hook for the first.
+- **Leaf profiles other than `signer`.**
+- **DNS backends other than Route53.** `opki dns records` covers any other provider by hand.
+- **DNS over TLS.** Where a network intercepts port 53 to the public resolvers too, the fallback does not
+  help. This has not been seen or tested.
+- **Windows.** Untested; key files get no restrictive permissions there.
 
 ## Test vectors
 
