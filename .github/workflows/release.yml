@@ -37,7 +37,7 @@ jobs:
             echo "::error::'$VERSION' is not a semver tag like v1.2.3 or v1.2.3-rc.1"
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: The tag does not exist yet
@@ -76,7 +76,7 @@ jobs:
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -91,7 +91,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/opki" README.md LICENSE "$name/"
           "$name/opki" --version
           tar -czf "$name.tar.gz" "$name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: opki-${{ matrix.target }}
           path: opki-*.tar.gz
@@ -103,8 +103,8 @@ jobs:
     permissions:
       contents: write # to create the tag and the release
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
