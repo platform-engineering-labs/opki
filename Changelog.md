@@ -3,6 +3,13 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## v0.1.1 - 2026-12-19
+
+No change to the library or the command line.
+
+- The repository is now `platform-engineering-labs/opki` (it was `opki-rs`). The old address redirects.
+- This changelog.
+
 ## v0.1.0 - 2026-12-15
 
 The first release: public key distribution through DNS, as a Rust library and the `opki` command line.
