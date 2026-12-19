@@ -32,7 +32,7 @@ host cannot use one publisher's signers for another.
 ## Install
 
 ```sh
-cargo install --git https://github.com/platform-engineering-labs/opki-rs
+cargo install --git https://github.com/platform-engineering-labs/opki
 ```
 
 Building needs a C compiler and CMake, for the cryptography library (`aws-lc-rs`).
@@ -135,7 +135,7 @@ Every command takes `--json`, and `opki <command> --help` lists its flags.
 
 ```toml
 [dependencies]
-opki = { git = "https://github.com/platform-engineering-labs/opki-rs", default-features = false, features = ["dns"] }
+opki = { git = "https://github.com/platform-engineering-labs/opki", default-features = false, features = ["dns"] }
 ```
 
 | Feature   | Adds                                         | Default |

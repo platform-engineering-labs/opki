@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Public key distribution through DNS: a DNSSEC-published X.509 PKI for signing and verifying artifacts"
-repository = "https://github.com/platform-engineering-labs/opki-rs"
+repository = "https://github.com/platform-engineering-labs/opki"
 
 [lib]
 name = "opki"
