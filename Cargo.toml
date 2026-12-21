@@ -1,6 +1,6 @@
 [package]
 name = "opki"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Public key distribution through DNS: a DNSSEC-published X.509 PKI for signing and verifying artifacts"

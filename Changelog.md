@@ -3,6 +3,32 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## v0.2.0 - 2026-12-21
+
+Adds to the library and the command line. Nothing that existed changes.
+
+### Library
+
+- Repository records: a domain says where its repositories are, at `_repo._opki.<authority>`.
+  `dns::Repo`, `repo_records`, `parse_repos` and `resolve_repos`.
+- Signature records: a domain publishes signatures over the builds of a named file, at
+  `<name>._sig._opki.<authority>`, with where each build is and any other tags to pick one by.
+  `dns::Signed`, `signed_records`, `parse_signed` and `resolve_signed`.
+- Both follow a domain's delegation, are validated like every other answer, and are published and
+  pruned by `plan` with the certificates. Neither is part of a `DomainTrust`: a lookup returns a
+  `dns::Found` with its own expiry.
+
+### Command line
+
+- `opki.pkl` takes `repos`, the domain's repositories by name.
+- `sign --name <name> --uri <uri> [--tag key=value]...` keeps a signature in the directory for DNS.
+- `verify --name <name>` checks a file against the publisher's signature records.
+- `dns repos <domain>` and `dns sigs <domain> <name>` look the records up.
+
+### Also
+
+- `testdata/vectors/records.json` has cases for both kinds of record.
+
 ## v0.1.2 - 2026-12-21
 
 No change to the library.
