@@ -584,3 +584,193 @@ fn mistakes_are_explained() {
             .contains("belongs to acme.com")
     );
 }
+
+#[test]
+fn repositories_and_file_signatures_are_published_from_the_directory() {
+    use opki::{Digest, VerifyPolicy, verify_digest};
+
+    let s = Sandbox::new("published");
+    s.config(
+        "domain = \"acme.com\"\nrepos {\n  [\"tools\"] = \"https://hub.example/repos/acme.com/tools\"\n  [\"pel\"] = \"s3://bucket/acme.com/pel\"\n}\n",
+    );
+    s.ok(&["ca", "init"]);
+    s.ok(&["ca", "issuer", "issuer-2026"]);
+    s.ok(&["ca", "signer", "release"]);
+    s.write("ops-linux", "the linux build");
+    s.write("ops-darwin", "the darwin build");
+
+    // signing for DNS keeps the signature in the directory, not beside the file
+    let linux = "https://hub.example/bin/ops-1.4.0-linux-arm64";
+    let signed = s.json(&[
+        "sign",
+        "ops-linux",
+        "--name",
+        "ops",
+        "--uri",
+        linux,
+        "--tag",
+        "ver=1.4.0",
+        "--tag",
+        "os=linux",
+        "--tag",
+        "arch=arm64",
+    ]);
+    assert_eq!(signed["record"], "ops._sig._opki.acme.com");
+    assert_eq!(signed["signed"]["tags"]["os"], "linux");
+    assert!(s.path(signed["path"].as_str().unwrap()).is_file());
+    assert!(
+        signed["path"]
+            .as_str()
+            .unwrap()
+            .starts_with("pki/sigs/ops/")
+    );
+    assert!(!s.path("ops-linux.opki.json").exists());
+    let out = s.ok(&[
+        "sign",
+        "ops-darwin",
+        "--name",
+        "ops",
+        "--uri",
+        "https://hub.example/bin/ops-1.4.0-darwin-arm64",
+        "--tag",
+        "ver=1.4.0",
+        "--tag",
+        "os=darwin",
+        "--tag",
+        "arch=arm64",
+    ]);
+    assert!(out.contains("the next `opki dns publish` adds it at ops._sig._opki.acme.com"));
+
+    // both kinds are among the records to publish
+    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
+    let set = |name: &str| sets.iter().find(|set| set.name == name).unwrap();
+    let repos = dns::parse_repos(set("_repo._opki.acme.com")).unwrap();
+    assert_eq!(
+        repos
+            .iter()
+            .map(|r| (r.name.as_str(), r.uri.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("pel", "s3://bucket/acme.com/pel"),
+            ("tools", "https://hub.example/repos/acme.com/tools")
+        ]
+    );
+    let builds = dns::parse_signed(set("ops._sig._opki.acme.com")).unwrap();
+    assert_eq!(builds.len(), 2);
+    let zone = s.ok(&["dns", "records"]);
+    assert!(zone.contains(
+        "_repo._opki.acme.com. 300 IN TXT \"v=opki1; k=repo; n=pel; u=s3://bucket/acme.com/pel\""
+    ));
+    assert!(zone.contains(
+        "ops._sig._opki.acme.com. 300 IN TXT \"v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-"
+    ));
+
+    // a build is picked by its tags, and what is published verifies for the publisher
+    let build = builds.iter().find(|b| b.tags["os"] == "linux").unwrap();
+    assert_eq!(build.uri, linux);
+    let digest = Digest::of(b"the linux build");
+    assert_eq!(build.envelope.digest, digest);
+    let snapshot = s.snapshot("acme.com");
+    let trust = DomainTrust::from_json(&std::fs::read_to_string(snapshot).unwrap()).unwrap();
+    let publisher: Domain = "acme.com".parse().unwrap();
+    let policy = VerifyPolicy::at(time::OffsetDateTime::now_utc());
+    let verified = verify_digest(digest, &build.envelope, &publisher, &trust, &policy).unwrap();
+    assert_eq!(verified.signer.name(), "release");
+
+    // signing the same build again replaces it; removing its file withdraws it
+    s.ok(&[
+        "sign",
+        "ops-linux",
+        "--name",
+        "ops",
+        "--uri",
+        linux,
+        "--tag",
+        "ver=1.4.1",
+    ]);
+    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
+    let builds = dns::parse_signed(
+        sets.iter()
+            .find(|s| s.name.starts_with("ops._sig"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(builds.len(), 2);
+    assert!(
+        builds
+            .iter()
+            .any(|b| b.tags.get("ver").map(String::as_str) == Some("1.4.1"))
+    );
+    std::fs::remove_dir_all(s.path("pki/sigs")).unwrap();
+    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
+    assert!(sets.iter().all(|set| !set.name.contains("._sig.")));
+
+    // mistakes are explained before anything is written
+    assert!(
+        s.err(&["sign", "ops-linux", "--name", "ops"])
+            .contains("--uri")
+    );
+    assert!(
+        s.err(&["sign", "ops-linux", "--uri", linux])
+            .contains("--name")
+    );
+    assert!(
+        s.err(&["sign", "ops-linux", "--name", "Ops", "--uri", linux])
+            .contains("invalid name")
+    );
+    assert!(
+        s.err(&[
+            "sign",
+            "ops-linux",
+            "--name",
+            "ops",
+            "--uri",
+            "hub.example/ops"
+        ])
+        .contains("scheme")
+    );
+    assert!(
+        s.err(&[
+            "sign",
+            "ops-linux",
+            "--name",
+            "ops",
+            "--uri",
+            linux,
+            "--tag",
+            "ver"
+        ])
+        .contains("TAG=VALUE")
+    );
+    assert!(
+        s.err(&[
+            "sign",
+            "ops-linux",
+            "--name",
+            "ops",
+            "--uri",
+            linux,
+            "--tag",
+            "ver=1",
+            "--tag",
+            "ver=2"
+        ])
+        .contains("twice")
+    );
+    assert!(
+        s.err(&[
+            "sign",
+            "ops-linux",
+            "--name",
+            "ops",
+            "--uri",
+            linux,
+            "--tag",
+            "alg=x"
+        ])
+        .contains("opki's own")
+    );
+    assert!(!s.path("pki/sigs").exists());
+    s.config("domain = \"acme.com\"\nrepos {\n  [\"Tools\"] = \"https://hub.example/x\"\n}\n");
+    assert!(s.err(&["dns", "records"]).contains("repository \"Tools\""));
+}

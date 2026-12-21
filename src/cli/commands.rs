@@ -8,11 +8,14 @@ use crate::{BackendArgs, Ca, Cert, Command, CsrArgs, Dns, ResolverArgs, SignArgs
 use opki::{
     Algorithm, Certificate, Digest, Domain, DomainTrust, Envelope, LeafProfile, PrivateKey, Role,
     Signer, SigningKey, Verified, Verifier, ca,
-    dns::{self, Change, Resolver, Route53, TxtBackend, TxtRrset},
+    dns::{self, Change, Repo, Resolver, Route53, Signed, TxtBackend, TxtRrset},
 };
 use pelz::{cli::confirm, path::with_suffix};
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 use time::OffsetDateTime;
 
 pub struct Context {
@@ -461,6 +464,9 @@ fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
         }
     };
     let envelope = Signer::new(key).sign_digest(read_input(&args.file)?)?;
+    if let Some(name) = &args.name {
+        return keep_signed(ctx, name, &args, envelope);
+    }
     let stdin = args.file == Path::new("-");
     match (&args.output, stdin) {
         (None, true) => print!("{}", envelope.to_json()),
@@ -479,6 +485,53 @@ fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// Keep a signature in the PKI directory as one build of a named file, for
+/// `dns publish` to put in the name's signature records.
+fn keep_signed(ctx: &Context, name: &str, args: &SignArgs, envelope: Envelope) -> CliResult<()> {
+    let config = ctx.config()?;
+    let mut tags = BTreeMap::new();
+    for tag in &args.tags {
+        let Some((key, value)) = tag.split_once('=') else {
+            return fail(format!("--tag {tag:?} is not TAG=VALUE"));
+        };
+        if tags.insert(key.to_string(), value.to_string()).is_some() {
+            return fail(format!("--tag {key} is given twice"));
+        }
+    }
+    let signed = Signed {
+        uri: args.uri.clone().expect("clap requires --uri with --name"),
+        envelope,
+        tags,
+    };
+    // what cannot be published is refused now, not at the next publish
+    dns::signed_records(
+        config.authority(),
+        name,
+        std::slice::from_ref(&signed),
+        config.ttl(),
+    )?;
+
+    let path = ctx.dir.signed_path(name, &signed);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let mut text = serde_json::to_string_pretty(&signed).expect("a signature serialises");
+    text.push('\n');
+    pki::replace(&path, &text)?;
+    let record = dns::sig_name(config.authority(), name)?;
+    ctx.out(
+        json!({ "path": path, "record": record, "signed": signed }),
+        || {
+            format!(
+                "signed with key {}\nwrote {}\nthe next `opki dns publish` adds it at {record}\n",
+                signed.envelope.key_id,
+                path.display()
+            )
+        },
+    );
     Ok(())
 }
 
@@ -503,7 +556,70 @@ fn verified_json(v: &Verified) -> serde_json::Value {
     })
 }
 
+/// Verify a file against the signature records its publisher has in DNS.
+async fn verify_published(ctx: &Context, args: &VerifyArgs, name: &str) -> CliResult<()> {
+    let digest = read_input(&args.file)?;
+    let resolver = resolver(&args.resolver)?;
+    let found = resolver.resolve_signed(&args.publisher, name).await?;
+    // a name has a record per build: the ones for this file are those over its digest
+    let builds: Vec<&Signed> = found
+        .records
+        .iter()
+        .filter(|signed| signed.envelope.digest == digest)
+        .collect();
+    if builds.is_empty() {
+        return fail(format!(
+            "{} publishes {} signature(s) for {name:?}, none of them for this file",
+            args.publisher,
+            found.records.len()
+        ));
+    }
+    let verifier = Verifier::builder().resolver(resolver).build()?;
+    let mut results = vec![];
+    for signed in &builds {
+        results.push((
+            *signed,
+            verifier
+                .verify_digest(digest, &signed.envelope, &args.publisher)
+                .await,
+        ));
+    }
+    let any_valid = results.iter().any(|(_, r)| r.is_ok());
+    let report: Vec<_> = results
+        .iter()
+        .map(|(signed, r)| match r {
+            Ok(v) => json!({ "uri": signed.uri, "tags": signed.tags, "valid": true, "verified": verified_json(v) }),
+            Err(e) => json!({ "uri": signed.uri, "tags": signed.tags, "valid": false, "error": e.to_string(), "code": e.code() }),
+        })
+        .collect();
+    ctx.out(json!({ "valid": any_valid, "publisher": args.publisher, "name": name, "signatures": report }), || {
+        let mut text = String::new();
+        for (signed, r) in &results {
+            match r {
+                Ok(v) => text.push_str(&format!(
+                    "OK  {}\n    signed for {} by {:?} at {}\n    signer key {}\n",
+                    signed.uri,
+                    v.publisher,
+                    v.signer.name(),
+                    timestamp(v.signed_at),
+                    v.signer.key_id()
+                )),
+                Err(e) => text.push_str(&format!("BAD {}\n    {e}\n", signed.uri)),
+            }
+        }
+        text
+    });
+    if any_valid {
+        Ok(())
+    } else {
+        fail(format!("no valid signature for {}", args.publisher))
+    }
+}
+
 async fn verify(ctx: &Context, args: VerifyArgs) -> CliResult<()> {
+    if let Some(name) = args.name.clone() {
+        return verify_published(ctx, &args, &name).await;
+    }
     let sig_paths = if args.sig.is_empty() {
         if args.file == Path::new("-") {
             return fail("--sig is required when the file is standard input");
@@ -597,12 +713,25 @@ fn desired(
             config.domain
         ));
     }
-    Ok(dns::desired_records(
-        config.authority(),
-        &certs,
-        ttl.unwrap_or(config.ttl()),
-        max_value_len,
-    )?)
+    let ttl = ttl.unwrap_or(config.ttl());
+    let mut sets = dns::desired_records(config.authority(), &certs, ttl, max_value_len)?;
+    if !config.repos.is_empty() {
+        let repos = config
+            .repos
+            .iter()
+            .map(|(name, uri)| {
+                Repo::new(name, uri).map_err(|e| format!("repository {name:?}: {e}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        sets.push(dns::repo_records(config.authority(), &repos, ttl)?);
+    }
+    for (name, builds) in ctx.dir.signed()? {
+        sets.push(
+            dns::signed_records(config.authority(), &name, &builds, ttl)
+                .map_err(|e| format!("the signatures for {name:?}: {e}"))?,
+        );
+    }
+    Ok(sets)
 }
 
 fn zone_file(sets: &[TxtRrset]) -> String {
@@ -782,6 +911,56 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
                     trust_text(&trust)
                 )
             });
+            Ok(())
+        }
+        Dns::Repos {
+            domain,
+            resolver: args,
+        } => {
+            let found = resolver(&args)?.resolve_repos(&domain).await?;
+            ctx.out(
+                json!({ "domain": found.domain, "authority": found.authority, "repos": found.records, "expires_at": timestamp(found.expires_at) }),
+                || {
+                    let mut text = String::new();
+                    for repo in &found.records {
+                        text.push_str(&format!("{}/{}  {}\n", found.domain, repo.name, repo.uri));
+                    }
+                    if found.records.is_empty() {
+                        text.push_str(&format!("{} publishes no repositories\n", found.domain));
+                    }
+                    text
+                },
+            );
+            Ok(())
+        }
+        Dns::Sigs {
+            domain,
+            name,
+            resolver: args,
+        } => {
+            let found = resolver(&args)?.resolve_signed(&domain, &name).await?;
+            ctx.out(
+                json!({ "domain": found.domain, "authority": found.authority, "name": name, "signed": found.records, "expires_at": timestamp(found.expires_at) }),
+                || {
+                    let mut text = String::new();
+                    for signed in &found.records {
+                        let tags: Vec<String> =
+                            signed.tags.iter().map(|(tag, value)| format!("{tag}={value}")).collect();
+                        text.push_str(&format!(
+                            "{}\n    {}\n    signed at {} with key {}\n    {}\n",
+                            signed.uri,
+                            tags.join(" "),
+                            timestamp(signed.envelope.signed_at),
+                            signed.envelope.key_id,
+                            signed.envelope.digest
+                        ));
+                    }
+                    if found.records.is_empty() {
+                        text.push_str(&format!("{} publishes no signatures for {name:?}\n", found.domain));
+                    }
+                    text
+                },
+            );
             Ok(())
         }
         Dns::Refresh {

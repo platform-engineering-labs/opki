@@ -355,6 +355,20 @@ impl Resolver {
     pub async fn refresh(&self, trust: &DomainTrust) -> Result<DomainTrust> {
         resolve::refresh(self, trust, OffsetDateTime::now_utc()).await
     }
+
+    /// The repositories `domain` publishes, by name.
+    pub async fn resolve_repos(&self, domain: &Domain) -> Result<resolve::Found<super::Repo>> {
+        resolve::resolve_repos(self, domain, OffsetDateTime::now_utc()).await
+    }
+
+    /// The signatures `domain` publishes over the builds of the file called `name`.
+    pub async fn resolve_signed(
+        &self,
+        domain: &Domain,
+        name: &str,
+    ) -> Result<resolve::Found<super::Signed>> {
+        resolve::resolve_signed(self, domain, name, OffsetDateTime::now_utc()).await
+    }
 }
 
 impl Lookup for Resolver {

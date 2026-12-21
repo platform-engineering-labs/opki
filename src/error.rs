@@ -33,7 +33,7 @@ pub enum Error {
     Profile(String),
     #[error("certificate chain: {0}")]
     Chain(String),
-    #[error("invalid certificate name: {0}")]
+    #[error("invalid name: {0}")]
     InvalidName(&'static str),
     #[error("the key does not match the certificate {0}")]
     KeyMismatch(String),

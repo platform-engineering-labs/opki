@@ -1,5 +1,6 @@
-//! opki's DNS records: how certificates, root lists and delegations are written
-//! as TXT records, read back, and published through a provider backend.
+//! opki's DNS records: how certificates, root lists, delegations, repositories
+//! and file signatures are written as TXT records, read back, and published
+//! through a provider backend.
 //!
 //! Everything here is pure except [`TxtBackend`] implementations. Resolving
 //! with DNSSEC is behind the `dns` feature.
@@ -14,10 +15,13 @@ mod route53;
 
 pub use publish::{Change, MemoryBackend, TxtBackend, plan};
 pub use records::{
-    Published, TxtRrset, cert_name, delegate_record, desired_records, opki_name, parse_cert,
-    parse_published, txt_presentation,
+    Published, Repo, Signed, TxtRrset, cert_name, delegate_record, desired_records, opki_name,
+    parse_cert, parse_published, parse_repos, parse_signed, repo_name, repo_records, sig_name,
+    signed_records, txt_presentation,
 };
-pub use resolve::{Lookup, TxtAnswer, refresh, resolve_chain, resolve_roots};
+pub use resolve::{
+    Found, Lookup, TxtAnswer, refresh, resolve_chain, resolve_repos, resolve_roots, resolve_signed,
+};
 #[cfg(feature = "dns")]
 pub use resolver::{Resolver, ResolverBuilder, Upstream};
 #[cfg(feature = "route53")]

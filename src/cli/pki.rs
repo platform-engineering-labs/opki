@@ -1,8 +1,9 @@
 //! The PKI directory: plain files in `roots/`, `issuers/`, `signers/` and `revoked/`.
 
 use super::{CliResult, fail};
-use opki::{Certificate, KeyId, LeafProfile, PrivateKey, Role};
+use opki::{Certificate, KeyId, LeafProfile, PrivateKey, Role, dns::Signed};
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -73,6 +74,52 @@ impl PkiDir {
 
     pub fn config_path(&self) -> PathBuf {
         self.root.join("opki.pkl")
+    }
+
+    /// Where the signature for one build of a named file is kept: by the
+    /// digest of the build, so that signing a build again replaces it.
+    pub fn signed_path(&self, name: &str, signed: &Signed) -> PathBuf {
+        let digest = signed.envelope.digest.to_string();
+        let short = &digest[digest.len() - 128..][..16];
+        self.root
+            .join("sigs")
+            .join(name)
+            .join(format!("{short}.json"))
+    }
+
+    /// Every signature kept in `sigs/`, by the name of the file it is for:
+    /// what is published as signature records.
+    pub fn signed(&self) -> CliResult<BTreeMap<String, Vec<Signed>>> {
+        let mut out = BTreeMap::new();
+        let Ok(names) = fs::read_dir(self.root.join("sigs")) else {
+            return Ok(out);
+        };
+        let mut dirs: Vec<PathBuf> = names.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        dirs.sort();
+        for dir in dirs {
+            let (Some(name), Ok(listing)) =
+                (dir.file_name().and_then(|f| f.to_str()), fs::read_dir(&dir))
+            else {
+                continue;
+            };
+            let mut paths: Vec<PathBuf> = listing
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|e| e == "json"))
+                .collect();
+            paths.sort();
+            let mut builds = vec![];
+            for path in paths {
+                let text =
+                    fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let signed: Signed =
+                    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+                builds.push(signed);
+            }
+            if !builds.is_empty() {
+                out.insert(name.to_string(), builds);
+            }
+        }
+        Ok(out)
     }
 
     pub fn paths(&self, role: Role, name: &str) -> CliResult<(PathBuf, PathBuf)> {

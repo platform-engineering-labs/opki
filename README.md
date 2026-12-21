@@ -82,6 +82,46 @@ opki verify app.tar.gz --publisher acme.com --trust acme.json
 opki dns refresh acme.json                       # pick up revocations and renewals
 ```
 
+### Publish a file's signature in DNS
+
+Some files have to be checked before anything that could check them is installed: a program fetched
+by a setup script, for one. Their signatures can go in DNS, beside the certificates, with where each
+build is and tags to pick a build by:
+
+```sh
+opki sign ops-linux-arm64 --name ops \
+    --uri https://downloads.acme.com/ops-1.4.0-linux-arm64 \
+    --tag ver=1.4.0 --tag os=linux --tag arch=arm64
+opki dns publish                                 # adds it at ops._sig._opki.acme.com
+
+opki dns sigs acme.com ops                       # what acme.com publishes for "ops"
+opki verify ops-linux-arm64 --publisher acme.com --name ops
+```
+
+Each build is one record. A reader that validates DNSSEC can verify the signature, as `opki verify`
+does, or compare the file's SHA-512 with the digest in the record, which a shell script with `curl`
+and `shasum` can do. opki gives the tags no meaning; they are the publisher's. Withdrawing a build is
+deleting its file under `sigs/` and publishing again.
+
+### Say where your repositories are
+
+A domain can name its repositories, so that `acme.com/tools` can be turned into a location:
+
+```pkl
+domain = "acme.com"
+
+repos {
+  ["tools"] = "https://packages.acme.com/acme.com/tools"
+}
+```
+
+```sh
+opki dns publish
+opki dns repos acme.com                          # acme.com/tools  https://packages.acme.com/…
+```
+
+opki only carries the URI. What it means is for whoever uses the repository.
+
 ### Give someone a signer without holding their key
 
 The key holder makes a request; only the request travels.

@@ -3,7 +3,7 @@
 use super::{CliResult, fail};
 use opki::{Algorithm, Domain, LeafProfile, Role};
 use serde::Deserialize;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 use time::Duration;
 
 /// What `opki.pkl` says. Only `domain` is required.
@@ -19,6 +19,9 @@ pub struct Config {
     pub validity: Validity,
     #[serde(default)]
     pub dns: Dns,
+    /// The repositories the domain publishes: a name, and the URI it is at.
+    #[serde(default)]
+    pub repos: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

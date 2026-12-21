@@ -149,8 +149,19 @@ struct SignArgs {
     #[arg(long, value_name = "PATH", env = "OPKI_KEY")]
     key: Option<PathBuf>,
     /// Where to write the signature. Default: <file>.opki.json
-    #[arg(short, long, value_name = "PATH")]
+    #[arg(short, long, value_name = "PATH", conflicts_with = "name")]
     output: Option<PathBuf>,
+    /// Publish the signature in DNS as a build of the file with this name, instead of writing
+    /// it beside the file. It is kept in the PKI directory, and the next `dns publish` adds
+    /// it to the name's signature records.
+    #[arg(long, value_name = "NAME", requires = "uri")]
+    name: Option<String>,
+    /// With --name: where this build can be fetched.
+    #[arg(long, value_name = "URI", requires = "name")]
+    uri: Option<String>,
+    /// With --name: a tag for the record, like ver=1.4.0. May be given more than once.
+    #[arg(long = "tag", value_name = "TAG=VALUE", requires = "name")]
+    tags: Vec<String>,
 }
 
 #[derive(Debug, Args)]
@@ -179,6 +190,10 @@ struct VerifyArgs {
     /// The domain the file must be signed for.
     #[arg(long, value_name = "DOMAIN", env = "OPKI_PUBLISHER")]
     publisher: opki::Domain,
+    /// Verify against the signature records the publisher has in DNS for the file with this
+    /// name, instead of a signature file.
+    #[arg(long, value_name = "NAME", conflicts_with_all = ["sig", "trust"])]
+    name: Option<String>,
     /// Verify offline against this trust snapshot instead of DNS.
     #[arg(long, value_name = "PATH")]
     trust: Option<PathBuf>,
@@ -235,6 +250,20 @@ enum Dns {
         /// Export the roots as PEM, for other X.509 software.
         #[arg(long, value_name = "PATH")]
         roots_pem: Option<PathBuf>,
+        #[command(flatten)]
+        resolver: ResolverArgs,
+    },
+    /// Look up the repositories a domain publishes, with DNSSEC.
+    Repos {
+        domain: opki::Domain,
+        #[command(flatten)]
+        resolver: ResolverArgs,
+    },
+    /// Look up the signatures a domain publishes over the builds of a named file, with DNSSEC.
+    Sigs {
+        domain: opki::Domain,
+        /// The file's name, as it was published.
+        name: String,
         #[command(flatten)]
         resolver: ResolverArgs,
     },

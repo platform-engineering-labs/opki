@@ -83,6 +83,8 @@ In scope:
 - **DNS lookup** - find a domain's certificates with DNSSEC validation.
 - **DNS publishing** - compute the TXT records a domain needs and apply them through a pluggable backend.
   Route53 is the first backend.
+- **What else a domain says in DNS** - where its repositories are, and signatures over files that
+  carry none of their own. Both are published and looked up like certificates.
 
 Out of scope:
 
@@ -230,6 +232,8 @@ one record and re-joined by concatenation without separators.
 | `_opki.<domain>`               | exactly one delegate record    | `v=opki1; k=delegate; d=<authority>`          |
 | `_opki.<authority>`            | one record per root            | `v=opki1; k=root; id=<KeyId>`                 |
 | `<short-id>._opki.<authority>` | one certificate, in 1..n parts | `v=opki1; k=cert; p=<i>/<n>; c=<base64 part>` |
+| `_repo._opki.<authority>`      | one record per repository      | `v=opki1; k=repo; n=<name>; u=<uri>`          |
+| `<name>._sig._opki.<authority>` | one record per build of a file | `v=opki1; k=sig; u=<uri>; alg=…; id=<KeyId>; at=…; d=<digest>; s=<signature>` and any other tags |
 
 `<authority>` is the domain itself unless the domain delegates, in which case the domain's `_opki` name
 holds only the delegate record and everything else is under the authority it names. `<short-id>` is the
@@ -282,13 +286,50 @@ An `_opki` name holds either root records or a single delegate record, never bot
   name that are not opki's at all. A record that is opki's and malformed is an error, not ignored. Within
   a record, unknown tags are ignored, a tag given twice is an error, and a trailing `;` is allowed.
 
+**Repository records.** `_repo._opki.<authority>` says where a domain's repositories are: one record for
+each.
+
+- `n` is the repository's name: 1 to 63 characters of `a-z`, `0-9` and `-`, not starting or ending with
+  a hyphen. Two records with the same `n` make the lookup fail.
+- `u` is where it is: a URI. It has a scheme, at most 2048 characters, and only visible ASCII characters
+  other than `;`. opki looks no further into it: what the scheme and the path mean is for whoever uses
+  the repository.
+- A domain's repository is written `<domain>/<name>`, and this record is what turns that into a
+  location.
+- It is a lookup aid, not a statement of trust. What is fetched from a repository is verified by its
+  own signatures.
+
+**Signature records.** `<name>._sig._opki.<authority>` holds signatures over the builds of one file: one
+record for each build. It is for a file that carries no signature of its own and has to be checked
+before anything else is installed, such as a program fetched by a setup script.
+
+- `<name>` is the file's name as a DNS label: 1 to 63 characters of `a-z`, `0-9` and `-`, not starting
+  or ending with a hyphen.
+- `u` is where the build is: a URI, under the same rules as a repository's.
+- `alg`, `id`, `at`, `d` and `s` are the fields of a signature envelope over the build's bytes, each as
+  the envelope writes it: the algorithm, the KeyId, the time of signing, the digest, and the signature
+  in base64. The envelope's version is the record's.
+- **Any other tag is the publisher's**, and is handed back as it is written. Tags are how a build is
+  picked among the others: a version, an operating system, an architecture. opki gives them no meaning.
+  When writing, a tag's name is up to 32 characters of `a-z`, `0-9`, `-` and `_`, starting with a
+  letter, and its value 1 to 255 visible ASCII characters other than `;`.
+- **The signature covers the file, not the record.** The location and the other tags are to be trusted
+  as far as the zone they were read from. A reader that validates DNSSEC can therefore check a build
+  two ways: against the envelope, like any signature, or against the digest alone, which is as much as
+  a shell script with `curl` and `shasum` can do.
+- Records are written with opki's tags first, in the order above, then the others by name. Two records
+  with the same value are one.
+- **Withdrawing a build is deleting its record.** That says the domain no longer offers it; it does not
+  revoke the key that signed it. A set has room for a few dozen builds, so a publisher keeps the
+  recent ones.
+
 ### Delegation
 
 `_opki.<domain>` holding `v=opki1; k=delegate; d=<authority>` means: this domain's certificates are
 published under `<authority>` instead of under the domain itself.
 
-- Every lookup for the domain (root list and certificates) is made under the authority. Nothing else
-  under the delegating domain's `_opki` name is consulted.
+- Every lookup for the domain (root list, certificates, repositories and signatures) is made under the
+  authority. Nothing else under the delegating domain's `_opki` name is consulted.
 - **The name in a certificate must match the publisher, delegated or not.** The root, issuer and signers
   found under the authority carry the delegating domain's name in their SAN and, for the root, in its
   name constraint. The authority's name appears in no certificate.
@@ -477,6 +518,10 @@ configured publisher, the one the user asked for, an allow-list) is the consumer
   anything.
 - No validated root list means the domain has no opki trust: the lookup fails, it does not return an
   empty snapshot.
+- Looking up a domain's repositories, or the signatures for a named file, reads `_opki.<domain>` to
+  find the authority and then the one record set. A name that is proven absent gives an empty answer:
+  the domain publishes none. These answers are not part of a snapshot. They come back with their own
+  expiry, the smallest TTL on the way to them, for whoever asked to keep.
 - The snapshot's expiry is the smallest TTL among all answers used. How quickly a revocation reaches
   verifiers is bounded by that TTL and by the verifier's maximum snapshot age.
 
@@ -552,6 +597,11 @@ behind its shape.
   records, leaves any other TXT record under the name alone, and checks every record against the
   backend's two size limits before anything is submitted. The CLI shows the plan before applying, and
   tests need no AWS.
+- **Repositories and file signatures are records beside the trust, not part of it.** `dns::Repo` and
+  `dns::Signed` are written with `repo_records` and `signed_records`, read with `parse_repos` and
+  `parse_signed`, and looked up with `resolve_repos` and `resolve_signed`, which return a `dns::Found`
+  holding the records, the authority and an expiry. A `Signed` holds an ordinary `Envelope`, verified
+  like any other. Nothing about a `DomainTrust` changes.
 - **`DomainTrust` is the seam for persistence.** opki keeps no store on disk. A consumer that wants one
   (orbital's "trust store") saves `Verifier::trust(publisher)` wherever it likes and seeds the next
   `Verifier` with `.trust(snapshot)`. Offline verification works for any signer already in a seeded
@@ -686,6 +736,15 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   signing, as does every `ca` command that loads a certificate with its key.
 - `dns refresh` updates a snapshot written by `dns resolve -o`: revoked certificates leave it, renewed
   ones are replaced. It needs no PKI directory.
+- `opki.pkl` may list the domain's repositories, as `repos { ["name"] = "uri" }`. They are published
+  with everything else.
+- `sign --name <name> --uri <uri>` signs a file for DNS: the signature is kept in the directory under
+  `sigs/<name>/`, one file per build, and the next `dns publish` puts it in the name's signature
+  records. `--tag key=value`, repeatable, adds the tags a build is picked by. Signing the same build
+  again replaces it; deleting its file withdraws it at the next publish.
+- `verify --name <name>` checks a file against the publisher's signature records instead of a
+  signature file: it takes the records whose digest is the file's and verifies their envelopes.
+- `dns repos <domain>` and `dns sigs <domain> <name>` look those records up, with DNSSEC.
 - `sign` and `verify` are thin wrappers over the library's `Signer` and `Verifier`; `--trust` maps to a
   seeded, offline `Verifier`.
 - With no `--signer` and no `--key`, `sign` uses the directory's signer if there is exactly one.
@@ -888,7 +947,9 @@ set.
 - `records.json`: an array of record-parsing cases. Each gives the TXT values found at a name and
   either the domain asked about (for an `_opki.<domain>` name) or the KeyId asked for (for a certificate
   name), with the expected outcome and, when accepted, the roots, delegate or certificate read. It
-  covers every delegation rule and every way a multi-part record can be malformed.
+  covers every delegation rule and every way a multi-part record can be malformed. The kinds `repos`
+  and `signed` give the values at a repository name and at a signature name, with the repositories or
+  the builds read.
 
 The file is generated from the same code that the tests run (`cargo test --test verify -- --ignored
 regenerate_vectors`), and a test fails if the committed copy no longer matches the cases in the code.

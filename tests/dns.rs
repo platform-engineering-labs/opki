@@ -64,6 +64,26 @@ fn set(name: &str, values: &[&str]) -> TxtRrset {
 #[test]
 fn names() {
     let id = KeyId::from_bytes([0xab; 32]);
+    assert_eq!(
+        dns::repo_name(&domain("formae.io")),
+        "_repo._opki.formae.io"
+    );
+    assert_eq!(
+        dns::sig_name(&domain("formae.io"), "ops").unwrap(),
+        "ops._sig._opki.formae.io"
+    );
+    for bad in [
+        "",
+        "Ops",
+        "ops.bin",
+        "ops_bin",
+        "-ops",
+        "ops-",
+        &"a".repeat(64),
+    ] {
+        let err = dns::sig_name(&domain("formae.io"), bad).unwrap_err();
+        assert_eq!(err.code(), "invalid-name", "{bad:?}");
+    }
     assert_eq!(dns::opki_name(&domain("formae.io")), "_opki.formae.io");
     assert_eq!(
         dns::cert_name(&domain("formae.io"), &id),
@@ -193,14 +213,19 @@ fn a_key_has_one_certificate_at_a_time() {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Case {
     name: String,
-    /// `"published"`: the record set at `_opki.<domain>`. `"cert"`: the one at a certificate name.
+    /// `"published"`: the record set at `_opki.<domain>`. `"cert"`: the one at a certificate
+    /// name. `"repos"`: the one at `_repo._opki.<authority>`. `"signed"`: the one at a
+    /// signature name.
     kind: String,
-    /// For `published`, the domain asked about. For `cert`, the KeyId asked for.
+    /// For `published`, the domain asked about. For `cert`, the KeyId asked for. For `repos`
+    /// and `signed`, the authority; reading does not depend on it.
     subject: String,
     values: Vec<String>,
     /// `"ok"` or an error code.
     expect: String,
-    /// For accepted cases: `{"roots": [...]}`, `{"delegate": "..."}` or `{"cert": "<base64 DER>"}`.
+    /// For accepted cases: `{"roots": [...]}`, `{"delegate": "..."}`, `{"cert": "<base64 DER>"}`,
+    /// `{"repos": [{"name", "uri"}, ...]}` by name, or `{"signed": [{"uri", "envelope", "tags"},
+    /// ...]}` in the order of the records' values as opki writes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     result: Option<serde_json::Value>,
 }
@@ -219,6 +244,8 @@ impl Case {
             }),
             "cert" => dns::parse_cert(&self.subject.parse().unwrap(), &rrset)
                 .map(|c| serde_json::json!({ "cert": c })),
+            "repos" => dns::parse_repos(&rrset).map(|r| serde_json::json!({ "repos": r })),
+            "signed" => dns::parse_signed(&rrset).map(|s| serde_json::json!({ "signed": s })),
             other => panic!("unknown kind {other}"),
         };
         match outcome {
@@ -595,6 +622,440 @@ fn cases() -> Vec<Case> {
         "record",
     );
 
+    out.extend(repo_cases());
+    out.extend(signed_cases());
+    out
+}
+
+fn repo_cases() -> Vec<Case> {
+    let mut out = vec![];
+    let mut case = |name: &str, values: &[&str], expect: &str, repos: &[(&str, &str)]| {
+        out.push(Case {
+            name: format!("repository: {name}"),
+            kind: "repos".into(),
+            subject: "formae.io".into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            expect: expect.into(),
+            result: (expect == "ok").then(|| {
+                let repos: Vec<_> = repos
+                    .iter()
+                    .map(|(name, uri)| serde_json::json!({ "name": name, "uri": uri }))
+                    .collect();
+                serde_json::json!({ "repos": repos })
+            }),
+        });
+    };
+    let pel = "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel";
+    let pel_uri = "https://hub.example/repos/formae.io/pel";
+
+    case("one repository", &[pel], "ok", &[("pel", pel_uri)]);
+    case(
+        "repositories by name",
+        &[
+            "v=opki1; k=repo; n=tools; u=s3://bucket/formae.io/tools",
+            pel,
+            "v=opki1; k=repo; n=community; u=ops://hub.example/formae.io/community",
+        ],
+        "ok",
+        &[
+            ("community", "ops://hub.example/formae.io/community"),
+            ("pel", pel_uri),
+            ("tools", "s3://bucket/formae.io/tools"),
+        ],
+    );
+    case(
+        "tags in any order with spare whitespace",
+        &["v=opki1 ;u = https://hub.example/repos/formae.io/pel;  n=pel ; k=repo ;"],
+        "ok",
+        &[("pel", pel_uri)],
+    );
+    case(
+        "an unknown tag is ignored",
+        &["v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel; t=https; prio=1"],
+        "ok",
+        &[("pel", pel_uri)],
+    );
+    case(
+        "the uri is opaque",
+        &["v=opki1; k=repo; n=x; u=urn:example:a=b?c#d"],
+        "ok",
+        &[("x", "urn:example:a=b?c#d")],
+    );
+    case(
+        "the longest name",
+        &[&format!("v=opki1; k=repo; n={}; u=x:y", "a".repeat(63))],
+        "ok",
+        &[(&"a".repeat(63), "x:y")],
+    );
+    case(
+        "other records at the name are ignored",
+        &[
+            "google-site-verification=abc",
+            "v=opki2; k=repo; n=later; u=x:y",
+            "v=opki1; k=mirror; n=pel; u=x:y",
+            pel,
+        ],
+        "ok",
+        &[("pel", pel_uri)],
+    );
+    case(
+        "no repository records",
+        &["v=spf1 -all", "v=opki1; k=other"],
+        "ok",
+        &[],
+    );
+    case("no name", &["v=opki1; k=repo; u=x:y"], "record", &[]);
+    case("no uri", &["v=opki1; k=repo; n=pel"], "record", &[]);
+    case("no kind", &["v=opki1; n=pel; u=x:y"], "record", &[]);
+    case(
+        "an empty name",
+        &["v=opki1; k=repo; n=; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name in upper case",
+        &["v=opki1; k=repo; n=Pel; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name with a dot",
+        &["v=opki1; k=repo; n=a.b; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name with an underscore",
+        &["v=opki1; k=repo; n=a_b; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name starting with a hyphen",
+        &["v=opki1; k=repo; n=-a; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name ending with a hyphen",
+        &["v=opki1; k=repo; n=a-; u=x:y"],
+        "record",
+        &[],
+    );
+    case(
+        "a name that is too long",
+        &[&format!("v=opki1; k=repo; n={}; u=x:y", "a".repeat(64))],
+        "record",
+        &[],
+    );
+    case(
+        "an empty uri",
+        &["v=opki1; k=repo; n=pel; u="],
+        "record",
+        &[],
+    );
+    case(
+        "a uri without a scheme",
+        &["v=opki1; k=repo; n=pel; u=hub.example/pel"],
+        "record",
+        &[],
+    );
+    case(
+        "a uri that is only a scheme",
+        &["v=opki1; k=repo; n=pel; u=https:"],
+        "record",
+        &[],
+    );
+    case(
+        "a scheme starting with a digit",
+        &["v=opki1; k=repo; n=pel; u=3d://x"],
+        "record",
+        &[],
+    );
+    case(
+        "a uri with a space",
+        &["v=opki1; k=repo; n=pel; u=https://a b"],
+        "record",
+        &[],
+    );
+    case(
+        "a uri with a semicolon",
+        &["v=opki1; k=repo; n=pel; u=https://a;b"],
+        "record",
+        &[],
+    );
+    case(
+        "a uri that is not ascii",
+        &["v=opki1; k=repo; n=pel; u=https://caf\u{e9}"],
+        "record",
+        &[],
+    );
+    case(
+        "a uri that is too long",
+        &[&format!("v=opki1; k=repo; n=pel; u=x:{}", "a".repeat(2047))],
+        "record",
+        &[],
+    );
+    case(
+        "two repositories with one name",
+        &[
+            pel,
+            "v=opki1; k=repo; n=pel; u=s3://elsewhere/formae.io/pel",
+        ],
+        "record",
+        &[],
+    );
+    case(
+        "a tag given twice",
+        &["v=opki1; k=repo; n=pel; n=pel; u=x:y"],
+        "record",
+        &[],
+    );
+    out
+}
+
+/// The digest of no bytes, as opki writes it.
+const DIGEST: &str = "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e";
+
+/// A signature record that is well formed and signs nothing. Reading a record
+/// checks only its form.
+fn signed_value(uri: &str, key: char, rest: &str) -> String {
+    format!(
+        "v=opki1; k=sig; u={uri}; alg=ed25519; id={}; at=2026-12-20T00:00:00Z; d={DIGEST}; s=AAAA{rest}",
+        key.to_string().repeat(64)
+    )
+}
+
+fn signed_json(uri: &str, key: char, tags: &[(&str, &str)]) -> serde_json::Value {
+    let tags: serde_json::Map<String, serde_json::Value> = tags
+        .iter()
+        .map(|(tag, value)| (tag.to_string(), serde_json::json!(value)))
+        .collect();
+    serde_json::json!({
+        "uri": uri,
+        "envelope": {
+            "v": 1,
+            "alg": "ed25519",
+            "key_id": key.to_string().repeat(64),
+            "signed_at": "2026-12-20T00:00:00Z",
+            "digest": DIGEST,
+            "sig": "AAAA",
+        },
+        "tags": tags,
+    })
+}
+
+fn signed_cases() -> Vec<Case> {
+    let mut out = vec![];
+    let mut case =
+        |name: &str, values: Vec<String>, expect: &str, signed: Vec<serde_json::Value>| {
+            out.push(Case {
+                name: format!("signature: {name}"),
+                kind: "signed".into(),
+                subject: "formae.io".into(),
+                values,
+                expect: expect.into(),
+                result: (expect == "ok").then(|| serde_json::json!({ "signed": signed })),
+            });
+        };
+    let linux = "https://hub.example/bin/ops-1.4.0-linux-arm64";
+    let darwin = "https://hub.example/bin/ops-1.4.0-darwin-arm64";
+    let build = "; ver=1.4.0; os=linux; arch=arm64";
+    let tags: &[(&str, &str)] = &[("arch", "arm64"), ("os", "linux"), ("ver", "1.4.0")];
+
+    case(
+        "one build",
+        vec![signed_value(linux, 'a', build)],
+        "ok",
+        vec![signed_json(linux, 'a', tags)],
+    );
+    case(
+        "no other tags",
+        vec![signed_value(linux, 'a', "")],
+        "ok",
+        vec![signed_json(linux, 'a', &[])],
+    );
+    case(
+        "several builds in the order of their values",
+        vec![
+            signed_value(linux, 'a', "; ver=1.4.0; os=linux; arch=arm64"),
+            signed_value(darwin, 'a', "; ver=1.4.0; os=darwin; arch=arm64"),
+            signed_value(linux, 'b', "; ver=1.3.2; os=linux; arch=arm64"),
+        ],
+        "ok",
+        vec![
+            signed_json(
+                darwin,
+                'a',
+                &[("arch", "arm64"), ("os", "darwin"), ("ver", "1.4.0")],
+            ),
+            signed_json(linux, 'a', tags),
+            signed_json(
+                linux,
+                'b',
+                &[("arch", "arm64"), ("os", "linux"), ("ver", "1.3.2")],
+            ),
+        ],
+    );
+    case(
+        "tags in any order with spare whitespace",
+        vec![format!(
+            "v=opki1 ; os=linux; s=AAAA ;d = {DIGEST}; at=2026-12-20T00:00:00Z; id={}; alg=ed25519; u={linux}; k=sig ;",
+            "a".repeat(64)
+        )],
+        "ok",
+        vec![signed_json(linux, 'a', &[("os", "linux")])],
+    );
+    case(
+        "the same record twice is one build",
+        vec![
+            signed_value(linux, 'a', build),
+            signed_value(linux, 'a', build),
+        ],
+        "ok",
+        vec![signed_json(linux, 'a', tags)],
+    );
+    case(
+        "builds that differ only in a tag are two builds",
+        vec![
+            signed_value(linux, 'a', "; ver=1.4.0"),
+            signed_value(linux, 'a', "; ver=1.4.1"),
+        ],
+        "ok",
+        vec![
+            signed_json(linux, 'a', &[("ver", "1.4.0")]),
+            signed_json(linux, 'a', &[("ver", "1.4.1")]),
+        ],
+    );
+    case(
+        "other tags are handed back as written",
+        vec![signed_value(linux, 'a', "; Channel = Stable/2 ; x.y=a=b")],
+        "ok",
+        vec![signed_json(
+            linux,
+            'a',
+            &[("Channel", "Stable/2"), ("x.y", "a=b")],
+        )],
+    );
+    case(
+        "other records at the name are ignored",
+        vec![
+            "v=spf1 -all".to_string(),
+            "v=opki2; k=sig; u=x:y".to_string(),
+            "v=opki1; k=cert; p=1/1; c=AAAA".to_string(),
+            signed_value(linux, 'a', build),
+        ],
+        "ok",
+        vec![signed_json(linux, 'a', tags)],
+    );
+    case(
+        "no signature records",
+        vec!["v=spf1 -all".to_string()],
+        "ok",
+        vec![],
+    );
+
+    let without = |tag: &str| {
+        let value = signed_value(linux, 'a', build);
+        let start = value.find(&format!(" {tag}=")).unwrap();
+        let end = start + value[start..].find(';').unwrap() + 1;
+        format!("{}{}", &value[..start], &value[end..])
+    };
+    for tag in ["u", "alg", "id", "at", "d"] {
+        case(&format!("no {tag}"), vec![without(tag)], "record", vec![]);
+    }
+    case(
+        "no s",
+        vec![signed_value(linux, 'a', build).replace("; s=AAAA", "")],
+        "record",
+        vec![],
+    );
+    case(
+        "no kind",
+        vec![signed_value(linux, 'a', build).replace(" k=sig;", "")],
+        "record",
+        vec![],
+    );
+    let with = |from: &str, to: &str| vec![signed_value(linux, 'a', build).replace(from, to)];
+    case(
+        "an unknown algorithm",
+        with("ed25519", "dsa"),
+        "record",
+        vec![],
+    );
+    case(
+        "a short key id",
+        with(&"a".repeat(64), "aaaa"),
+        "record",
+        vec![],
+    );
+    case(
+        "a key id in upper case",
+        with(&"a".repeat(64), &"A".repeat(64)),
+        "record",
+        vec![],
+    );
+    case(
+        "a time with an offset",
+        with("2026-12-20T00:00:00Z", "2026-12-20T00:00:00+01:00"),
+        "record",
+        vec![],
+    );
+    case(
+        "a time without seconds",
+        with("2026-12-20T00:00:00Z", "2026-12-20T00:00Z"),
+        "record",
+        vec![],
+    );
+    case(
+        "a digest of another kind",
+        with(
+            DIGEST,
+            "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "record",
+        vec![],
+    );
+    case(
+        "a digest in base64",
+        with(
+            DIGEST,
+            "z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==",
+        ),
+        "record",
+        vec![],
+    );
+    case(
+        "a signature that is not base64",
+        with("s=AAAA", "s=!!!!"),
+        "record",
+        vec![],
+    );
+    case(
+        "a uri without a scheme",
+        with(linux, "hub.example/bin/ops"),
+        "record",
+        vec![],
+    );
+    case(
+        "a uri with a space",
+        with(linux, "https://hub.example/bin/o ps"),
+        "record",
+        vec![],
+    );
+    case(
+        "a tag given twice",
+        with("; os=linux", "; os=linux; os=darwin"),
+        "record",
+        vec![],
+    );
+    case(
+        "a tag without a value sign",
+        with("; os=linux", "; linux"),
+        "record",
+        vec![],
+    );
     out
 }
 
@@ -806,5 +1267,393 @@ fn plan_checks_the_provider_limits_before_changing_anything() {
             .unwrap_err()
             .code(),
         "record"
+    );
+}
+
+// ---- repositories and file signatures ----
+
+use opki::{
+    Digest, Error, Signer,
+    dns::{Lookup, Repo, Signed, TxtAnswer},
+};
+use std::{collections::BTreeMap, future::Future, pin::Pin};
+use time::{Duration, OffsetDateTime, macros::datetime};
+
+const NOW: OffsetDateTime = datetime!(2026-12-21 00:00:00 UTC);
+
+/// A validated zone held in memory. Names not in it are proven absent, except
+/// the one that fails.
+#[derive(Default)]
+struct Zone {
+    sets: BTreeMap<String, TxtRrset>,
+    failing: Option<String>,
+}
+
+impl Zone {
+    fn publish(&mut self, sets: impl IntoIterator<Item = TxtRrset>) {
+        for set in sets {
+            self.sets.insert(set.name.clone(), set);
+        }
+    }
+}
+
+impl Lookup for Zone {
+    fn txt<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = opki::Result<TxtAnswer>> + Send + 'a>> {
+        Box::pin(async move {
+            if self.failing.as_deref() == Some(name) {
+                return Err(Error::Lookup(format!("{name}: timed out")));
+            }
+            Ok(match self.sets.get(name) {
+                Some(set) => TxtAnswer::Records {
+                    values: set.values.clone(),
+                    ttl: set.ttl,
+                },
+                None => TxtAnswer::Absent { ttl: 60 },
+            })
+        })
+    }
+}
+
+fn build(signer: &Signer, uri: &str, file: &[u8], tags: &[(&str, &str)]) -> Signed {
+    Signed {
+        uri: uri.to_string(),
+        envelope: signer.sign(file).unwrap(),
+        tags: tags
+            .iter()
+            .map(|(tag, value)| (tag.to_string(), value.to_string()))
+            .collect(),
+    }
+}
+
+#[test]
+fn repositories_are_written_and_read_back_by_name() {
+    let authority = domain("formae.io");
+    let repos = [
+        Repo::new("tools", "s3://bucket/formae.io/tools").unwrap(),
+        Repo::new("pel", "https://hub.example/repos/formae.io/pel").unwrap(),
+    ];
+    let set = dns::repo_records(&authority, &repos, 300).unwrap();
+    assert_eq!(set.name, "_repo._opki.formae.io");
+    assert_eq!(
+        set.values,
+        [
+            "v=opki1; k=repo; n=tools; u=s3://bucket/formae.io/tools",
+            "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel",
+        ]
+    );
+    let read = dns::parse_repos(&set).unwrap();
+    assert_eq!(read, [repos[1].clone(), repos[0].clone()], "by name");
+
+    // what cannot be read back cannot be written
+    assert_eq!(
+        dns::repo_records(&authority, &[], 300).unwrap_err().code(),
+        "record"
+    );
+    let twice = [
+        repos[0].clone(),
+        Repo {
+            uri: "x:y".into(),
+            ..repos[0].clone()
+        },
+    ];
+    assert_eq!(
+        dns::repo_records(&authority, &twice, 300)
+            .unwrap_err()
+            .code(),
+        "record"
+    );
+    assert_eq!(
+        Repo::new("Tools", "x:y").unwrap_err().code(),
+        "invalid-name"
+    );
+    assert_eq!(
+        Repo::new("tools", "no scheme").unwrap_err().code(),
+        "record"
+    );
+    let unchecked = [Repo {
+        name: "tools".into(),
+        uri: "https://a;b".into(),
+    }];
+    assert_eq!(
+        dns::repo_records(&authority, &unchecked, 300)
+            .unwrap_err()
+            .code(),
+        "record"
+    );
+}
+
+#[test]
+fn signatures_are_written_and_read_back_and_still_verify() {
+    let authority = domain("formae.io");
+    let key = PrivateKey::generate(Algorithm::Ed25519).unwrap();
+    let signer = Signer::new(key);
+    let (linux, darwin) = (
+        b"the linux build".as_slice(),
+        b"the darwin build".as_slice(),
+    );
+    let builds = [
+        build(
+            &signer,
+            "https://hub.example/bin/ops-1.4.0-linux-arm64",
+            linux,
+            &[("ver", "1.4.0"), ("os", "linux"), ("arch", "arm64")],
+        ),
+        build(
+            &signer,
+            "https://hub.example/bin/ops-1.4.0-darwin-arm64",
+            darwin,
+            &[("ver", "1.4.0"), ("os", "darwin"), ("arch", "arm64")],
+        ),
+    ];
+    let set = dns::signed_records(&authority, "ops", &builds, 300).unwrap();
+    assert_eq!(set.name, "ops._sig._opki.formae.io");
+    assert_eq!(set.values.len(), 2);
+    for value in &set.values {
+        assert!(
+            value.starts_with("v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-"),
+            "{value}"
+        );
+        assert!(
+            value.ends_with("; os=linux; ver=1.4.0") || value.ends_with("; os=darwin; ver=1.4.0"),
+            "{value}"
+        );
+        // one build is well inside what a provider allows for one value
+        assert!(value.len() < 500, "{}", value.len());
+    }
+
+    let read = dns::parse_signed(&set).unwrap();
+    assert_eq!(read.len(), 2);
+    for one in &builds {
+        assert!(read.contains(one), "{}", one.uri);
+    }
+    // a build is picked by its tags, and its envelope is over that build's bytes
+    let pick = |os: &str| read.iter().find(|s| s.tags["os"] == os).unwrap();
+    assert_eq!(pick("linux").envelope.digest, Digest::of(linux));
+    assert_eq!(pick("darwin").envelope.digest, Digest::of(darwin));
+    assert_eq!(
+        pick("linux").envelope,
+        builds[0].envelope,
+        "the envelope is unchanged"
+    );
+
+    // the same build twice is published once
+    let twice = [builds[0].clone(), builds[0].clone()];
+    assert_eq!(
+        dns::signed_records(&authority, "ops", &twice, 300)
+            .unwrap()
+            .values
+            .len(),
+        1
+    );
+
+    assert_eq!(
+        dns::signed_records(&authority, "ops", &[], 300)
+            .unwrap_err()
+            .code(),
+        "record"
+    );
+    assert_eq!(
+        dns::signed_records(&authority, "Ops", &builds, 300)
+            .unwrap_err()
+            .code(),
+        "invalid-name"
+    );
+    for (tag, value) in [
+        ("alg", "x"),
+        ("u", "x"),
+        ("Ver", "1"),
+        ("1st", "x"),
+        ("", "x"),
+        ("ver", ""),
+        ("ver", "1 4"),
+        ("ver", "1;4"),
+        ("ver", "caf\u{e9}"),
+    ] {
+        let mut bad = builds[0].clone();
+        bad.tags.insert(tag.to_string(), value.to_string());
+        let err = dns::signed_records(&authority, "ops", &[bad], 300).unwrap_err();
+        assert_eq!(err.code(), "record", "{tag:?}={value:?}");
+    }
+    let mut bad = builds[0].clone();
+    bad.uri = "no scheme".into();
+    assert_eq!(
+        dns::signed_records(&authority, "ops", &[bad], 300)
+            .unwrap_err()
+            .code(),
+        "record"
+    );
+}
+
+#[test]
+fn lookups_follow_delegation_and_prove_absence() {
+    let p = pki(Algorithm::Ed25519);
+    let formae = domain("formae.io");
+    let signer = Signer::new(PrivateKey::generate(Algorithm::Ed25519).unwrap());
+    let repos = [Repo::new("pel", "https://hub.example/repos/formae.io/pel").unwrap()];
+    let builds = [build(
+        &signer,
+        "https://hub.example/bin/ops",
+        b"ops",
+        &[("ver", "1.4.0")],
+    )];
+
+    let mut zone = Zone::default();
+    zone.publish(dns::desired_records(&formae, std::slice::from_ref(&p.root), 300, 3953).unwrap());
+    let mut repo_set = dns::repo_records(&formae, &repos, 120).unwrap();
+    repo_set.values.push("v=spf1 -all".into());
+    zone.publish([
+        repo_set,
+        dns::signed_records(&formae, "ops", &builds, 90).unwrap(),
+    ]);
+
+    let found = run(dns::resolve_repos(&zone, &formae, NOW)).unwrap();
+    assert_eq!(
+        (found.domain.clone(), found.authority.clone()),
+        (formae.clone(), formae.clone())
+    );
+    assert_eq!(found.records, repos);
+    // the answer is good for the smallest TTL on the way to it
+    assert_eq!(
+        (found.fetched_at, found.expires_at),
+        (NOW, NOW + Duration::seconds(120))
+    );
+
+    let found = run(dns::resolve_signed(&zone, &formae, "ops", NOW)).unwrap();
+    assert_eq!(found.records, builds);
+    assert_eq!(found.expires_at, NOW + Duration::seconds(90));
+
+    // nothing published at the name: proven absent, so an empty answer and not an error
+    let found = run(dns::resolve_signed(&zone, &formae, "formae", NOW)).unwrap();
+    assert!(found.records.is_empty());
+    assert_eq!(found.expires_at, NOW + Duration::seconds(60));
+    assert_eq!(
+        run(dns::resolve_signed(&zone, &formae, "Ops", NOW))
+            .unwrap_err()
+            .code(),
+        "invalid-name"
+    );
+
+    // a hosted publisher: its records are under the authority it delegates to
+    let (acme, hosted) = (domain("acme.com"), domain("acme-com.hosted.example"));
+    let acme_repos = [Repo::new("tools", "https://hub.example/repos/acme.com/tools").unwrap()];
+    zone.publish([dns::delegate_record(&acme, &hosted, 300)]);
+    zone.publish(dns::desired_records(&hosted, std::slice::from_ref(&p.root), 300, 3953).unwrap());
+    zone.publish([dns::repo_records(&hosted, &acme_repos, 300).unwrap()]);
+    // what sits under the delegating domain's own name is not consulted
+    zone.publish([dns::repo_records(&acme, &repos, 300).unwrap()]);
+    let found = run(dns::resolve_repos(&zone, &acme, NOW)).unwrap();
+    assert_eq!(
+        (found.domain, found.authority),
+        (acme.clone(), hosted.clone())
+    );
+    assert_eq!(found.records, acme_repos);
+
+    // a domain with no opki records at all has no repositories to find
+    let err = run(dns::resolve_repos(&zone, &domain("nobody.example"), NOW)).unwrap_err();
+    assert_eq!(err.code(), "no-opki-records");
+    // a lookup that fails is a failure, not an absence
+    zone.failing = Some("_repo._opki.formae.io".into());
+    assert_eq!(
+        run(dns::resolve_repos(&zone, &formae, NOW))
+            .unwrap_err()
+            .code(),
+        "lookup"
+    );
+    // and a malformed record fails the lookup
+    zone.failing = None;
+    zone.publish([set("_repo._opki.formae.io", &["v=opki1; k=repo; n=pel"])]);
+    assert_eq!(
+        run(dns::resolve_repos(&zone, &formae, NOW))
+            .unwrap_err()
+            .code(),
+        "record"
+    );
+}
+
+#[test]
+fn repositories_and_signatures_are_published_and_pruned_with_the_rest() {
+    let p = pki(Algorithm::Ed25519);
+    let authority = domain("formae.io");
+    let signer = Signer::new(PrivateKey::generate(Algorithm::Ed25519).unwrap());
+    let repos = [Repo::new("pel", "https://hub.example/repos/formae.io/pel").unwrap()];
+    let old = build(
+        &signer,
+        "https://hub.example/bin/ops-1.3.2",
+        b"1.3.2",
+        &[("ver", "1.3.2")],
+    );
+    let new = build(
+        &signer,
+        "https://hub.example/bin/ops-1.4.0",
+        b"1.4.0",
+        &[("ver", "1.4.0")],
+    );
+
+    let certs = dns::desired_records(&authority, std::slice::from_ref(&p.root), 300, 3953).unwrap();
+    let with = |builds: &[Signed]| {
+        let mut desired = certs.clone();
+        desired.push(dns::repo_records(&authority, &repos, 300).unwrap());
+        desired.push(dns::signed_records(&authority, "ops", builds, 300).unwrap());
+        desired
+    };
+
+    let backend = MemoryBackend::new();
+    let changes = run(dns::plan(
+        &backend,
+        &authority,
+        &with(std::slice::from_ref(&old)),
+    ))
+    .unwrap();
+    assert_eq!(
+        changes.len(),
+        4,
+        "the root list, the root, the repositories and the signatures"
+    );
+    run(backend.apply(&changes)).unwrap();
+    assert!(
+        run(dns::plan(
+            &backend,
+            &authority,
+            &with(std::slice::from_ref(&old))
+        ))
+        .unwrap()
+        .is_empty()
+    );
+
+    // a release adds a build to the set
+    let changes = run(dns::plan(
+        &backend,
+        &authority,
+        &with(&[old.clone(), new.clone()]),
+    ))
+    .unwrap();
+    assert!(
+        matches!(changes.as_slice(), [Change::Upsert(set)] if set.name == "ops._sig._opki.formae.io" && set.values.len() == 2)
+    );
+    run(backend.apply(&changes)).unwrap();
+
+    // pruning the old build rewrites the set without it
+    let changes = run(dns::plan(
+        &backend,
+        &authority,
+        &with(std::slice::from_ref(&new)),
+    ))
+    .unwrap();
+    assert!(matches!(changes.as_slice(), [Change::Upsert(set)] if set.values.len() == 1));
+    run(backend.apply(&changes)).unwrap();
+    let published = dns::parse_signed(&backend.get("ops._sig._opki.formae.io").unwrap()).unwrap();
+    assert_eq!(published, [new]);
+
+    // and what is no longer wanted at all is deleted, like a revoked certificate
+    let changes = run(dns::plan(&backend, &authority, &certs)).unwrap();
+    let mut deleted: Vec<&str> = changes.iter().map(Change::name).collect();
+    deleted.sort();
+    assert!(changes.iter().all(|c| matches!(c, Change::Delete { .. })));
+    assert_eq!(
+        deleted,
+        ["_repo._opki.formae.io", "ops._sig._opki.formae.io"]
     );
 }

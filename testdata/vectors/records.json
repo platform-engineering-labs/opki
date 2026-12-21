@@ -4,12 +4,12 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -18,14 +18,14 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
-      "v=opki1; k=root; id=66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7",
+      "v=opki1; k=root; id=205d646d5838eee71377047e95fa0d6218baf5e309e14c5886ae00e2d3d669e5"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3",
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "205d646d5838eee71377047e95fa0d6218baf5e309e14c5886ae00e2d3d669e5",
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -34,13 +34,13 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7",
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -49,14 +49,14 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1;k=root;id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97",
-      "  v = opki1 ;  k = root ;  id = 66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3 ; "
+      "v=opki1;k=root;id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7",
+      "  v = opki1 ;  k = root ;  id = 205d646d5838eee71377047e95fa0d6218baf5e309e14c5886ae00e2d3d669e5 ; "
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3",
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "205d646d5838eee71377047e95fa0d6218baf5e309e14c5886ae00e2d3d669e5",
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -65,12 +65,12 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; note=primary"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7; note=primary"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -81,12 +81,12 @@
     "values": [
       "v=spf1 -all",
       "some verification token",
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -96,12 +96,12 @@
     "subject": "formae.io",
     "values": [
       "v=opki2; k=root; id=whatever",
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -111,12 +111,12 @@
     "subject": "formae.io",
     "values": [
       "v=opki1; k=policy; x=1",
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "ok",
     "result": {
       "roots": [
-        "d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+        "2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
       ]
     }
   },
@@ -173,7 +173,7 @@
     "subject": "formae.io",
     "values": [
       "v=opki1; k=delegate; d=a.example",
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7"
     ],
     "expect": "delegation"
   },
@@ -227,7 +227,7 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466"
     ],
     "expect": "record"
   },
@@ -236,7 +236,7 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=D54FBE6D0DC71E57ECA02834334D397B9B0E9CB984F4DC30ADABF7306951DF97"
+      "v=opki1; k=root; id=2FD80DD96E11B4146447F0431A9C8466DA71EBC452FAAF47C41E7E3E920EA2A7"
     ],
     "expect": "record"
   },
@@ -254,7 +254,7 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; id=66e70ff853a4f206fdfc8c3363a91edb7b51be3ebf6710e6f373c8d2bb6157e3"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7; id=205d646d5838eee71377047e95fa0d6218baf5e309e14c5886ae00e2d3d669e5"
     ],
     "expect": "record"
   },
@@ -263,80 +263,80 @@
     "kind": "published",
     "subject": "formae.io",
     "values": [
-      "v=opki1; k=root; id=d54fbe6d0dc71e57eca02834334d397b9b0e9cb984f4dc30adabf7306951df97; junk"
+      "v=opki1; k=root; id=2fd80dd96e11b4146447f0431a9c8466da71ebc452faaf47c41e7e3e920ea2a7; junk"
     ],
     "expect": "record"
   },
   {
     "name": "a certificate in one part",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "ok",
     "result": {
-      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "cert": "MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     }
   },
   {
     "name": "a certificate in several parts",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "ok",
     "result": {
-      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "cert": "MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     }
   },
   {
     "name": "parts in reverse order",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE"
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA==",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE"
     ],
     "expect": "ok",
     "result": {
-      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "cert": "MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     }
   },
   {
     "name": "other records at the name are ignored",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA==",
       "v=spf1 -all",
       "v=opki2; k=cert; p=1/1; c=AAAA",
       "v=opki1; k=note; x=y"
     ],
     "expect": "ok",
     "result": {
-      "cert": "MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "cert": "MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     }
   },
   {
     "name": "a different key than the one asked for",
     "kind": "cert",
-    "subject": "7bf3bbb4d725b262407d808e8ca104a94f0bd03f0ef77f4cf605159ba131e45b",
+    "subject": "9beaa83afb647f4f8e0f6cda39a8cdd6daf873c4c8274d93bc4275fb0c452b71",
     "values": [
-      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "key-id-mismatch"
   },
   {
     "name": "no certificate record at the name",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
       "v=spf1 -all"
     ],
@@ -345,107 +345,107 @@
   {
     "name": "an empty record set at a certificate name",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [],
     "expect": "record"
   },
   {
     "name": "a missing part",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part given twice",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
-      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE"
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA==",
+      "v=opki1; k=cert; p=1/4; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE"
     ],
     "expect": "record"
   },
   {
     "name": "parts that disagree about the total",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/5; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=1/5; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part numbered past the total",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=5/4; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UE",
-      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE",
-      "v=opki1; k=cert; p=3/4; c=75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG",
-      "v=opki1; k=cert; p=4/4; c=9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=5/4; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UE",
+      "v=opki1; k=cert; p=2/4; c=AwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgr",
+      "v=opki1; k=cert; p=3/4; c=O1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0",
+      "v=opki1; k=cert; p=4/4; c=GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part numbered zero",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=0/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=0/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part number with a leading zero",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=01/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=01/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part number that is not a number",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=one/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=one/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "more parts than any reader accepts",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/65; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; p=1/65; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part without a number",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA=="
+      "v=opki1; k=cert; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA=="
     ],
     "expect": "record"
   },
   {
     "name": "a part without content",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
       "v=opki1; k=cert; p=1/1"
     ],
@@ -454,7 +454,7 @@
   {
     "name": "content that is not base64",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
       "v=opki1; k=cert; p=1/1; c=***"
     ],
@@ -463,7 +463,7 @@
   {
     "name": "content that is not a certificate",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
       "v=opki1; k=cert; p=1/1; c=AAAA"
     ],
@@ -472,10 +472,795 @@
   {
     "name": "two certificates at one name",
     "kind": "cert",
-    "subject": "24eedec7e76d7491f5b16ee983030bb65766a695084646f61d00db962c9b0d16",
+    "subject": "ada6957371d87ce5a3412d71cb51fb9168cb1c7772183418fed33c9db23e1b4d",
     "values": [
-      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQWPnUSqwqr6wVFhqzRZwJijAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAIGaSay8RGuQDkaOWCJjh985AJX4jtgpA7FibOClMw4To4GkMIGhMCsGA1UdIwQkMCKAIPUheCRJwhazw2JamuIauwc20QsGUY3i9OBE75odPMb6MBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICTu3sfnbXSR9bFu6YMDC7ZXZqaVCEZG9h0A25Ysmw0WMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAaKjQMFBjeTBpKLpyWEpydCJn2wSqABfYVGtiot+WqJSlplRuH1IlYm1NU1Lv5kSuVCTuBgvV4LxYMLUj9Y9OCA==",
-      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQZBAI6vHoi3D0iAsUXEU9vzAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxNTEzNTk1MFoXDTI3MTIxNTEzNTk1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAAkPwnNsV7KPhuzDQ9cInKLn4kC7O0tkMhwv6/1XiR0Yo4GkMIGhMCsGA1UdIwQkMCKAIIpEj9xXIL25vcXlcIjNfwK9lTzSXgLDZy8i3L9d/TmsMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIHvzu7TXJbJiQH2AjoyhBKlPC9A/Dvd/TPYFFZuhMeRbMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAUyAhAsguKoUxmymwVevakOLVYZNVXeHRKyypxwWVTYFVg2c6iZMFnEW+NRXKArRTx69RwPr3V52aSZRMuzCsDQ=="
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQUedt6qM9RKOyEUQxcZxB8DAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAHtnkfzZnG77HM0CPSRIb+CJMXZHNPrT5LiC2R2yg4yTo4GkMIGhMCsGA1UdIwQkMCKAIAb+BccD3CWgujo/P/cj3XbrhGTFneXyzdgrO1mxH8EmMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIK2mlXNx2Hzlo0EtcctR+5Foyxx3chg0GP7TPJ2yPhtNMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAHim3dTY7tL4sQOmXabRrHt0XBUHrMt4/sUkDe1nDd1x6pT3lJQlDz/x58Ykoxek8NQiKedGmAvzRdxtI92zbAA==",
+      "v=opki1; k=cert; p=1/1; c=MIIBhjCCATigAwIBAgIQTuNeEGgY+40waeKxf9WCBzAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIyMTE4MjA1MFoXDTI3MTIyMTE4MjA1MFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAGf0FqgtpBh1PdX/IYxEQSjeqW/XmEbdfh/wjlLp96n5o4GkMIGhMCsGA1UdIwQkMCKAIP2jhFshT5CMmY2o8hFuya9uLAdv+bITdasJm8doMpfPMBQGA1UdEQQNMAuCCWZvcm1hZS5pbzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEIJvqqDr7ZH9Pjg9s2jmozdba+HPEyCdNk7xCdfsMRStxMAwGA1UdEwEB/wQCMAAwBQYDK2VwA0EAdP1TTVFMHNbETjKaCCltdPgFUA5gE5UNFNQJRNV+TQ7Un3LI72mqzWq/EanUDXpvUApyFsuPlWVJCd0+Oz9iCA=="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: one repository",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "pel",
+          "uri": "https://hub.example/repos/formae.io/pel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: repositories by name",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=tools; u=s3://bucket/formae.io/tools",
+      "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel",
+      "v=opki1; k=repo; n=community; u=ops://hub.example/formae.io/community"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "community",
+          "uri": "ops://hub.example/formae.io/community"
+        },
+        {
+          "name": "pel",
+          "uri": "https://hub.example/repos/formae.io/pel"
+        },
+        {
+          "name": "tools",
+          "uri": "s3://bucket/formae.io/tools"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: tags in any order with spare whitespace",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1 ;u = https://hub.example/repos/formae.io/pel;  n=pel ; k=repo ;"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "pel",
+          "uri": "https://hub.example/repos/formae.io/pel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: an unknown tag is ignored",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel; t=https; prio=1"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "pel",
+          "uri": "https://hub.example/repos/formae.io/pel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: the uri is opaque",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=x; u=urn:example:a=b?c#d"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "x",
+          "uri": "urn:example:a=b?c#d"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: the longest name",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; u=x:y"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uri": "x:y"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: other records at the name are ignored",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "google-site-verification=abc",
+      "v=opki2; k=repo; n=later; u=x:y",
+      "v=opki1; k=mirror; n=pel; u=x:y",
+      "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": [
+        {
+          "name": "pel",
+          "uri": "https://hub.example/repos/formae.io/pel"
+        }
+      ]
+    }
+  },
+  {
+    "name": "repository: no repository records",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=spf1 -all",
+      "v=opki1; k=other"
+    ],
+    "expect": "ok",
+    "result": {
+      "repos": []
+    }
+  },
+  {
+    "name": "repository: no name",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: no uri",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: no kind",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; n=pel; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: an empty name",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name in upper case",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=Pel; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name with a dot",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=a.b; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name with an underscore",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=a_b; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name starting with a hyphen",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=-a; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name ending with a hyphen",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=a-; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a name that is too long",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: an empty uri",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u="
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri without a scheme",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=hub.example/pel"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri that is only a scheme",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https:"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a scheme starting with a digit",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=3d://x"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri with a space",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://a b"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri with a semicolon",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://a;b"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri that is not ascii",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://café"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a uri that is too long",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=x:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: two repositories with one name",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; u=https://hub.example/repos/formae.io/pel",
+      "v=opki1; k=repo; n=pel; u=s3://elsewhere/formae.io/pel"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "repository: a tag given twice",
+    "kind": "repos",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=repo; n=pel; n=pel; u=x:y"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: one build",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "linux",
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: no other tags",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {},
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: several builds in the order of their values",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64",
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-darwin-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=darwin; arch=arm64",
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.3.2; os=linux; arch=arm64"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "darwin",
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-darwin-arm64"
+        },
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "linux",
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        },
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "linux",
+            "ver": "1.3.2"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: tags in any order with spare whitespace",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1 ; os=linux; s=AAAA ;d = sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; at=2026-12-20T00:00:00Z; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; alg=ed25519; u=https://hub.example/bin/ops-1.4.0-linux-arm64; k=sig ;"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "os": "linux"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: the same record twice is one build",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64",
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "linux",
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: builds that differ only in a tag are two builds",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0",
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.1"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        },
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "ver": "1.4.1"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: other tags are handed back as written",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; Channel = Stable/2 ; x.y=a=b"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "Channel": "Stable/2",
+            "x.y": "a=b"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: other records at the name are ignored",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=spf1 -all",
+      "v=opki2; k=sig; u=x:y",
+      "v=opki1; k=cert; p=1/1; c=AAAA",
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": [
+        {
+          "envelope": {
+            "alg": "ed25519",
+            "digest": "sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+            "key_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sig": "AAAA",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "v": 1
+          },
+          "tags": {
+            "arch": "arm64",
+            "os": "linux",
+            "ver": "1.4.0"
+          },
+          "uri": "https://hub.example/bin/ops-1.4.0-linux-arm64"
+        }
+      ]
+    }
+  },
+  {
+    "name": "signature: no signature records",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=spf1 -all"
+    ],
+    "expect": "ok",
+    "result": {
+      "signed": []
+    }
+  },
+  {
+    "name": "signature: no u",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no alg",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no id",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no at",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no d",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no s",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: no kind",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: an unknown algorithm",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=dsa; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a short key id",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a key id in upper case",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a time with an offset",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00+01:00; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a time without seconds",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a digest of another kind",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a digest in base64",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a signature that is not base64",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=!!!!; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a uri without a scheme",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=hub.example/bin/ops; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a uri with a space",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/o ps; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a tag given twice",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; os=linux; os=darwin; arch=arm64"
+    ],
+    "expect": "record"
+  },
+  {
+    "name": "signature: a tag without a value sign",
+    "kind": "signed",
+    "subject": "formae.io",
+    "values": [
+      "v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-linux-arm64; alg=ed25519; id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; at=2026-12-20T00:00:00Z; d=sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e; s=AAAA; ver=1.4.0; linux; arch=arm64"
     ],
     "expect": "record"
   }

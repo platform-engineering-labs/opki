@@ -2,7 +2,10 @@
 //! that can answer a validated TXT query; the DNSSEC resolver that does so for
 //! real is behind the `dns` feature.
 
-use super::records::{Published, TxtRrset, cert_name, opki_name, parse_cert, parse_published};
+use super::records::{
+    Published, Repo, Signed, TxtRrset, cert_name, opki_name, parse_cert, parse_published,
+    parse_repos, parse_signed, repo_name, sig_name,
+};
 use crate::{Certificate, Domain, DomainTrust, Error, KeyId, Result, Role};
 use std::{collections::BTreeSet, future::Future, pin::Pin};
 use time::{Duration, OffsetDateTime};
@@ -216,4 +219,82 @@ pub async fn refresh(
     };
     let kept = certs.iter().filter(|c| anchored(c)).cloned().collect();
     Ok(snapshot(&trust.domain, authority, roots, kept, now, ttl))
+}
+
+/// What a domain publishes at one name, and how long that answer is good for.
+///
+/// This is not part of a [`DomainTrust`]: nothing about verifying a signature
+/// depends on it. Whoever asked keeps it, until `expires_at` at the latest.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found<T> {
+    /// The domain that was asked about.
+    pub domain: Domain,
+    /// Where its records were found: the domain itself unless it delegates.
+    pub authority: Domain,
+    /// What is published. Empty when the name is proven not to exist.
+    pub records: Vec<T>,
+    pub fetched_at: OffsetDateTime,
+    /// `fetched_at` plus the smallest TTL among the answers used.
+    pub expires_at: OffsetDateTime,
+}
+
+/// Read one record set under a domain's authority, following its delegation.
+async fn resolve_under<T>(
+    lookup: &dyn Lookup,
+    domain: &Domain,
+    now: OffsetDateTime,
+    name: impl FnOnce(&Domain) -> Result<String>,
+    parse: impl FnOnce(&TxtRrset) -> Result<Vec<T>>,
+) -> Result<Found<T>> {
+    let mut ttl = Ttl(u32::MAX);
+    let (authority, _roots) = resolve_authority(lookup, domain, &mut ttl).await?;
+    let name = name(&authority)?;
+    let records = match lookup.txt(&name).await? {
+        TxtAnswer::Absent { ttl: t } => {
+            ttl.see(t);
+            vec![]
+        }
+        TxtAnswer::Records { values, ttl: t } => {
+            ttl.see(t);
+            parse(&TxtRrset {
+                name,
+                ttl: t,
+                values,
+            })?
+        }
+    };
+    Ok(Found {
+        domain: domain.clone(),
+        authority,
+        records,
+        fetched_at: now,
+        expires_at: now + Duration::seconds(i64::from(ttl.0)),
+    })
+}
+
+/// Look up the repositories `domain` publishes, by name.
+///
+/// Follows one delegation hop, like every lookup for a domain. A domain that
+/// publishes no repositories gives an empty list; a domain with no opki
+/// records at all is an error.
+pub async fn resolve_repos(
+    lookup: &dyn Lookup,
+    domain: &Domain,
+    now: OffsetDateTime,
+) -> Result<Found<Repo>> {
+    resolve_under(lookup, domain, now, |a| Ok(repo_name(a)), parse_repos).await
+}
+
+/// Look up the signatures `domain` publishes over the builds of the file
+/// called `name`.
+///
+/// Nothing is verified here beyond DNSSEC: each entry holds an envelope, to
+/// be checked against the file like any other.
+pub async fn resolve_signed(
+    lookup: &dyn Lookup,
+    domain: &Domain,
+    name: &str,
+    now: OffsetDateTime,
+) -> Result<Found<Signed>> {
+    resolve_under(lookup, domain, now, |a| sig_name(a, name), parse_signed).await
 }
