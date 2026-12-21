@@ -3,7 +3,7 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.1.2 - 2026-12-21
 
 No change to the library.
 
