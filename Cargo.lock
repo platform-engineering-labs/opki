@@ -1741,8 +1741,8 @@ dependencies = [
  "hex",
  "hickory-resolver",
  "idna",
+ "pelz",
  "pem",
- "pklr",
  "pollster",
  "rcgen",
  "serde",
@@ -1750,7 +1750,6 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
- "tracing-subscriber",
  "x509-parser",
 ]
 
@@ -1781,6 +1780,18 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "pelz"
+version = "0.1.0"
+source = "git+https://github.com/platform-engineering-labs/pelz?tag=v0.1.0#77fdedb52694f4dab92f5273133699f3c2d64bbc"
+dependencies = [
+ "clap",
+ "pklr",
+ "serde",
+ "serde_json",
+ "tracing-subscriber",
 ]
 
 [[package]]

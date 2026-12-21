@@ -1,10 +1,5 @@
-use clap::{
-    Args, CommandFactory, FromArgMatches, Parser, Subcommand,
-    builder::{
-        Styles,
-        styling::{AnsiColor, Effects},
-    },
-};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
+use pelz::cli::{Output, styles};
 use std::{net::IpAddr, path::PathBuf};
 
 mod cli;
@@ -264,19 +259,8 @@ enum Dns {
     },
 }
 
-fn styles() -> Styles {
-    Styles::styled()
-        .header(AnsiColor::Magenta.on_default() | Effects::BOLD)
-        .usage(AnsiColor::Magenta.on_default() | Effects::BOLD)
-        .literal(AnsiColor::Cyan.on_default() | Effects::BOLD)
-        .placeholder(AnsiColor::Cyan.on_default())
-}
-
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .with_writer(std::io::stderr)
-        .init();
+    pelz::cli::init_tracing();
 
     let mut matches = Cli::command().styles(styles()).get_matches();
     let cli = match Cli::from_arg_matches_mut(&mut matches) {
@@ -301,11 +285,7 @@ fn main() {
         json: cli.json,
     };
     if let Err(err) = runtime.block_on(cli::commands::run(&ctx, command)) {
-        if cli.json {
-            eprintln!("{}", serde_json::json!({ "error": err.to_string() }));
-        } else {
-            eprintln!("error: {err}");
-        }
+        Output::new(cli.json).error(&err, None);
         std::process::exit(1);
     }
 }

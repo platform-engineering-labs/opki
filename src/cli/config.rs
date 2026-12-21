@@ -48,8 +48,7 @@ impl Config {
                 path.display()
             ));
         }
-        let json = pklr::eval_to_json(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        serde_json::from_value(json).map_err(|e| format!("{}: {e}", path.display()).into())
+        Ok(pelz::cli::load_pkl(path)?)
     }
 
     /// Where this PKI's records are published: the authority if set, otherwise the domain.
@@ -75,20 +74,9 @@ impl Config {
 
 /// A duration like `10y`, `90d` or `12h`. A year is 365 days.
 pub fn parse_duration(text: &str) -> CliResult<Duration> {
-    let bad = || {
-        format!("invalid duration {text:?}: use a number followed by y, d or h, like 10y or 90d")
-    };
-    let (number, unit) = text.split_at(text.len().saturating_sub(1));
-    let n: i64 = number.parse().map_err(|_| bad())?;
-    if n <= 0 {
-        return fail(bad());
-    }
-    Ok(match unit {
-        "y" => Duration::days(365 * n),
-        "d" => Duration::days(n),
-        "h" => Duration::hours(n),
-        _ => return fail(bad()),
-    })
+    let duration = pelz::duration::parse(text)?;
+    // pelz accepts nothing longer than 292 years, which a `time::Duration` holds
+    Ok(Duration::try_from(duration)?)
 }
 
 #[cfg(test)]

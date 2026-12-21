@@ -6,70 +6,31 @@ use opki::{Certificate, Domain, DomainTrust, Envelope, dns};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Command,
 };
 
-struct Sandbox {
-    root: PathBuf,
+/// A PKI directory in a sandbox, with the `opki` binary to run in it.
+struct Sandbox(pelz::sandbox::Sandbox);
+
+impl std::ops::Deref for Sandbox {
+    type Target = pelz::sandbox::Sandbox;
+
+    fn deref(&self) -> &pelz::sandbox::Sandbox {
+        &self.0
+    }
 }
 
 impl Sandbox {
     fn new(name: &str) -> Sandbox {
-        let root = std::env::temp_dir().join(format!("opki-cli-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("pki")).unwrap();
-        Sandbox { root }
+        let sandbox = pelz::sandbox::Sandbox::new(env!("CARGO_BIN_EXE_opki"), name)
+            // the developer's own settings must not reach the tests
+            .without_env("OPKI_");
+        std::fs::create_dir_all(sandbox.path("pki")).unwrap();
+        Sandbox(sandbox)
     }
 
     fn config(&self, text: &str) {
-        std::fs::write(self.root.join("pki/opki.pkl"), text).unwrap();
-    }
-
-    fn path(&self, rel: &str) -> PathBuf {
-        self.root.join(rel)
-    }
-
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_opki"))
-            .args(args)
-            .current_dir(&self.root)
-            .env_remove("OPKI_DIR")
-            .env_remove("OPKI_ALG")
-            .env_remove("OPKI_KEY")
-            .env_remove("OPKI_JSON")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap()
-    }
-
-    /// Run a command that must succeed and return what it printed.
-    fn ok(&self, args: &[&str]) -> String {
-        let out = self.run(args);
-        assert!(
-            out.status.success(),
-            "opki {} failed:\n{}{}",
-            args.join(" "),
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8(out.stdout).unwrap()
-    }
-
-    /// Run a command that must fail and return its error output.
-    fn err(&self, args: &[&str]) -> String {
-        let out = self.run(args);
-        assert!(
-            !out.status.success(),
-            "opki {} should have failed",
-            args.join(" ")
-        );
-        String::from_utf8(out.stderr).unwrap()
-    }
-
-    fn json(&self, args: &[&str]) -> serde_json::Value {
-        let mut all = vec!["--json"];
-        all.extend(args);
-        serde_json::from_str(&self.ok(&all)).unwrap()
+        self.write("pki/opki.pkl", text);
     }
 
     fn cert(&self, rel: &str) -> Certificate {
@@ -123,12 +84,6 @@ impl Sandbox {
         let path = self.path("snapshot.json");
         std::fs::write(&path, trust.to_json()).unwrap();
         path
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
@@ -309,7 +264,7 @@ fn author_sign_verify_renew_revoke() {
     // stdin in, stdout out
     let piped = Command::new(env!("CARGO_BIN_EXE_opki"))
         .args(["sign", "-", "--key", "pki/signers/release.key.pem"])
-        .current_dir(&s.root)
+        .current_dir(s.root())
         .stdin(std::fs::File::open(s.path("artifact.bin")).unwrap())
         .output()
         .unwrap();

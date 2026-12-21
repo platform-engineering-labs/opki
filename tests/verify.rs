@@ -13,6 +13,7 @@ use opki::{
     Algorithm, Certificate, Digest, Domain, DomainTrust, Envelope, PrivateKey, SigningKey,
     VerifyPolicy, ca, sign_digest, verify_digest,
 };
+use pelz::vectors::{self, Layout};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use time::{Duration, OffsetDateTime, macros::datetime};
@@ -582,25 +583,20 @@ fn every_case_has_the_expected_outcome() {
             "no rejecting case for step {step}"
         );
     }
-    let names: BTreeSet<_> = cases.iter().map(|c| &c.name).collect();
-    assert_eq!(names.len(), cases.len(), "case names must be unique");
+    vectors::assert_unique(cases.iter().map(|c| &c.name));
 }
 
 #[test]
 fn vectors_on_disk() {
-    let text = std::fs::read_to_string(VECTORS)
-        .expect("run the regenerate_vectors test to create the vectors");
-    let on_disk: Vec<Case> = serde_json::from_str(&text).unwrap();
+    let on_disk: Vec<Case> = vectors::load(VECTORS);
     for case in &on_disk {
         assert_eq!(case.run(), case.expect, "{}", case.name);
     }
     // the committed file covers the same cases the code builds
-    let built: BTreeSet<_> = cases().into_iter().map(|c| (c.name, c.expect)).collect();
-    let stored: BTreeSet<_> = on_disk.into_iter().map(|c| (c.name, c.expect)).collect();
-    assert_eq!(
-        stored, built,
-        "testdata/vectors/verify.json is out of date; regenerate it"
-    );
+    // (the keys are fresh on every run, so the cases are compared by name and outcome)
+    vectors::assert_current_by(VECTORS, &on_disk, &cases(), |c| {
+        (c.name.clone(), c.expect.clone())
+    });
 }
 
 #[test]
@@ -610,10 +606,7 @@ fn regenerate_vectors() {
     for case in &cases {
         assert_eq!(case.run(), case.expect, "{}", case.name);
     }
-    std::fs::create_dir_all("testdata/vectors").unwrap();
-    let mut json = serde_json::to_string_pretty(&cases).unwrap();
-    json.push('\n');
-    std::fs::write(VECTORS, json).unwrap();
+    vectors::write(VECTORS, &cases, Layout::Pretty);
 }
 
 #[test]

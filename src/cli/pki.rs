@@ -4,7 +4,6 @@ use super::{CliResult, fail};
 use opki::{Certificate, KeyId, LeafProfile, PrivateKey, Role};
 use std::{
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -55,29 +54,12 @@ pub fn read_cert(path: &Path) -> CliResult<Certificate> {
 
 /// Write a new file, refusing to replace one that exists.
 pub fn write_new(path: &Path, contents: &str, private: bool) -> CliResult<()> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    if private {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let _ = private;
-    let mut file = options.open(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::AlreadyExists => format!("{} already exists", path.display()),
-        _ => format!("{}: {e}", path.display()),
-    })?;
-    file.write_all(contents.as_bytes())
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(())
+    Ok(pelz::fs::write_new(path, contents.as_bytes(), private)?)
 }
 
 /// Replace a file's contents in one step, so a reader never sees half of it.
 pub fn replace(path: &Path, contents: &str) -> CliResult<()> {
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, contents).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(())
+    Ok(pelz::fs::replace(path, contents.as_bytes(), false)?)
 }
 
 pub fn write_key(path: &Path, key: &PrivateKey) -> CliResult<()> {

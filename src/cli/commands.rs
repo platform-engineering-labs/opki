@@ -10,11 +10,9 @@ use opki::{
     Signer, SigningKey, Verified, Verifier, ca,
     dns::{self, Change, Resolver, Route53, TxtBackend, TxtRrset},
 };
+use pelz::{cli::confirm, path::with_suffix};
 use serde_json::json;
-use std::{
-    io::{IsTerminal, Write},
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 
 pub struct Context {
@@ -29,14 +27,7 @@ impl Context {
 
     /// Print a result: the JSON value with `--json`, the text otherwise.
     fn out(&self, value: serde_json::Value, text: impl FnOnce() -> String) {
-        if self.json {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&value).expect("JSON values serialise")
-            );
-        } else {
-            print!("{}", text());
-        }
+        pelz::cli::Output::new(self.json).print(value, text);
     }
 }
 
@@ -114,32 +105,9 @@ fn params(
     })
 }
 
-/// Ask a yes/no question on the terminal. Without a terminal the answer is no.
-fn confirm(question: &str) -> CliResult<bool> {
-    if !std::io::stdin().is_terminal() {
-        return fail(format!(
-            "{question} Refusing without a terminal; pass --yes to proceed."
-        ));
-    }
-    eprint!("{question} [y/N] ");
-    std::io::stderr().flush().ok();
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer)?;
-    Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
-}
-
+/// The digest of a file, or of standard input for `-`.
 fn read_input(path: &Path) -> CliResult<Digest> {
-    if path == Path::new("-") {
-        return Ok(Digest::from_reader(std::io::stdin().lock())?);
-    }
-    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(Digest::from_reader(file)?)
-}
-
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(suffix);
-    PathBuf::from(s)
+    Ok(Digest::from_reader(pelz::cli::input(path)?)?)
 }
 
 // ---- ca ----

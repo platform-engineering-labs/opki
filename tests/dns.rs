@@ -9,6 +9,7 @@ use opki::{
     Algorithm, Certificate, Domain, KeyId, PrivateKey, SigningKey, ca,
     dns::{self, Change, MemoryBackend, Published, TxtBackend, TxtRrset},
 };
+use pelz::vectors::{self, Layout};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -603,30 +604,19 @@ fn every_parsing_case_has_the_expected_outcome() {
     for case in &cases {
         case.check();
     }
-    let names: BTreeSet<_> = cases.iter().map(|c| &c.name).collect();
-    assert_eq!(names.len(), cases.len(), "case names must be unique");
+    vectors::assert_unique(cases.iter().map(|c| &c.name));
 }
 
 #[test]
 fn vectors_on_disk() {
-    let text = std::fs::read_to_string(VECTORS)
-        .expect("run the regenerate_vectors test to create the vectors");
-    let on_disk: Vec<Case> = serde_json::from_str(&text).unwrap();
+    let on_disk: Vec<Case> = vectors::load(VECTORS);
     for case in &on_disk {
         case.check();
     }
-    let built: BTreeSet<_> = cases()
-        .into_iter()
-        .map(|c| (c.kind, c.name, c.expect))
-        .collect();
-    let stored: BTreeSet<_> = on_disk
-        .into_iter()
-        .map(|c| (c.kind, c.name, c.expect))
-        .collect();
-    assert_eq!(
-        stored, built,
-        "testdata/vectors/records.json is out of date; regenerate it"
-    );
+    // (the keys are fresh on every run, so the cases are compared by name and outcome)
+    vectors::assert_current_by(VECTORS, &on_disk, &cases(), |c| {
+        (c.kind.clone(), c.name.clone(), c.expect.clone())
+    });
 }
 
 #[test]
@@ -636,10 +626,7 @@ fn regenerate_vectors() {
     for case in &cases {
         case.check();
     }
-    std::fs::create_dir_all("testdata/vectors").unwrap();
-    let mut json = serde_json::to_string_pretty(&cases).unwrap();
-    json.push('\n');
-    std::fs::write(VECTORS, json).unwrap();
+    vectors::write(VECTORS, &cases, Layout::Pretty);
 }
 
 // ---- planning ----

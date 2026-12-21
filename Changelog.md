@@ -3,6 +3,23 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+No change to the library.
+
+### Command line
+
+- Help is in the colours the other tools use: orange headings, green commands.
+- A duration is digits and a unit only: a leading `+` is no longer accepted, and nothing longer than
+  292 years is.
+- Replacing a file keeps its permissions and no longer goes through a fixed `.tmp` name beside it.
+
+### Also
+
+- The command line's help colours, logging, output, prompts and Pkl loading, and the tests'
+  vector harness and sandbox, come from [pelz](https://github.com/platform-engineering-labs/pelz).
+  The vectors are unchanged.
+
 ## v0.1.1 - 2026-12-19
 
 No change to the library or the command line.
