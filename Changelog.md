@@ -3,6 +3,32 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Managing a PKI's DNS is its certificates, and no more. Signatures and repositories are published
+apart from it, each with commands of its own. This changes the command line of v0.2.0.
+
+### Library
+
+- `dns::plan_signed` works out what publishing the signatures of some builds changes: one name's
+  record set, with a record taking the place of any for the same URI.
+- `dns::plan_withdrawn` works out what withdrawing builds changes, by their URIs.
+- `dns::plan_repos` works out what adding and removing repositories changes: the one record set.
+- `dns::only_certificates` takes every signature and repository record out of a plan, so that making
+  a zone match a PKI neither writes nor deletes one.
+- `dns::plan` is as it was.
+
+### Command line
+
+- `sig publish`, `sig record`, `sig remove` and `sig list` publish, print, withdraw and look up the
+  signatures of the builds of a named file. Publishing needs the signing key and no PKI directory.
+- `repo add`, `repo record`, `repo remove` and `repo list` do the same for a domain's repositories.
+  They need no PKI directory and no key.
+- `dns plan`, `dns publish` and `dns records` are of certificates only, and leave signature and
+  repository records alone.
+- **Removed:** `sign --name`, the directory's `sigs/`, `dns sigs` (now `sig list`), `dns repos` (now
+  `repo list`), and `repos` in `opki.pkl`, which is now an error that says to use `repo add`.
+
 ## v0.2.0 - 2026-12-21
 
 Adds to the library and the command line. Nothing that existed changes.

@@ -1657,3 +1657,223 @@ fn repositories_and_signatures_are_published_and_pruned_with_the_rest() {
         ["_repo._opki.formae.io", "ops._sig._opki.formae.io"]
     );
 }
+
+#[test]
+fn a_pipeline_publishes_the_builds_it_signed_and_touches_nothing_else() {
+    let authority = domain("formae.io");
+    let signer = Signer::new(PrivateKey::generate(Algorithm::Ed25519).unwrap());
+    let linux = "https://hub.example/get/binaries/linux-arm64/ops";
+    let darwin = "https://hub.example/get/binaries/darwin-arm64/ops";
+    let name = "ops._sig._opki.formae.io";
+    let uris = |zone: &MemoryBackend| -> Vec<(String, String)> {
+        let mut found: Vec<(String, String)> = dns::parse_signed(&zone.get(name).unwrap())
+            .unwrap()
+            .into_iter()
+            .map(|one| (one.uri, one.tags["ver"].clone()))
+            .collect();
+        found.sort();
+        found
+    };
+
+    // what the zone has otherwise: a certificate's record, and at the name a
+    // value that is not opki's
+    let zone = MemoryBackend::new();
+    let other = TxtRrset {
+        name: "aaaa._opki.formae.io".into(),
+        ttl: 300,
+        values: vec!["v=opki1; k=cert; p=1/1; c=AAAA".into()],
+    };
+    zone.insert(other.clone());
+
+    // the first build: the record set is made, with the one record
+    let first = build(&signer, linux, b"ops 1.4.0 linux", &[("ver", "1.4.0")]);
+    let changes = run(dns::plan_signed(&zone, &authority, "ops", &[first], 300)).unwrap();
+    assert!(matches!(changes.as_slice(), [Change::Upsert(set)] if set.name == name));
+    run(zone.apply(&changes)).unwrap();
+    assert_eq!(uris(&zone), [(linux.to_string(), "1.4.0".to_string())]);
+
+    // a build at another place is added beside it
+    let second = build(&signer, darwin, b"ops 1.4.0 darwin", &[("ver", "1.4.0")]);
+    let changes = run(dns::plan_signed(&zone, &authority, "ops", &[second], 300)).unwrap();
+    run(zone.apply(&changes)).unwrap();
+    assert_eq!(
+        uris(&zone),
+        [
+            (darwin.to_string(), "1.4.0".to_string()),
+            (linux.to_string(), "1.4.0".to_string())
+        ]
+    );
+
+    // a newer build at the place of an older one takes its place: what is at
+    // a place is one file
+    let newer = build(&signer, linux, b"ops 1.5.0 linux", &[("ver", "1.5.0")]);
+    let changes = run(dns::plan_signed(
+        &zone,
+        &authority,
+        "ops",
+        std::slice::from_ref(&newer),
+        300,
+    ))
+    .unwrap();
+    run(zone.apply(&changes)).unwrap();
+    assert_eq!(
+        uris(&zone),
+        [
+            (darwin.to_string(), "1.4.0".to_string()),
+            (linux.to_string(), "1.5.0".to_string())
+        ]
+    );
+    // and published again, there is nothing to do
+    assert!(
+        run(dns::plan_signed(&zone, &authority, "ops", &[newer], 300))
+            .unwrap()
+            .is_empty()
+    );
+    // nothing else in the zone was read to be changed, or changed
+    assert_eq!(zone.get("aaaa._opki.formae.io"), Some(other));
+    assert_eq!(zone.all().len(), 2);
+
+    // none to publish, and a name no record can have, are errors
+    assert!(run(dns::plan_signed(&zone, &authority, "ops", &[], 300)).is_err());
+    let again = build(&signer, linux, b"x", &[("ver", "1.0.0")]);
+    assert!(
+        run(dns::plan_signed(
+            &zone,
+            &authority,
+            "Not A Label",
+            &[again],
+            300
+        ))
+        .is_err()
+    );
+}
+
+#[test]
+fn signatures_and_repositories_are_no_part_of_what_a_pki_is_published_with() {
+    let authority = domain("formae.io");
+    let signer = Signer::new(PrivateKey::generate(Algorithm::Ed25519).unwrap());
+    let linux = "https://hub.example/get/binaries/linux-arm64/ops";
+    let darwin = "https://hub.example/get/binaries/darwin-arm64/ops";
+    let name = "ops._sig._opki.formae.io";
+
+    // a pipeline published two builds
+    let zone = MemoryBackend::new();
+    let builds = [
+        build(&signer, linux, b"linux", &[("ver", "1.4.0")]),
+        build(&signer, darwin, b"darwin", &[("ver", "1.4.0")]),
+    ];
+    let changes = run(dns::plan_signed(&zone, &authority, "ops", &builds, 300)).unwrap();
+    run(zone.apply(&changes)).unwrap();
+
+    // making the zone match a PKI that knows nothing of them would delete
+    // them, and with signatures left out of that it does not
+    let roots = TxtRrset {
+        name: "_opki.formae.io".into(),
+        ttl: 300,
+        values: vec![format!("v=opki1; k=root; id={}", "a".repeat(64))],
+    };
+    // and somebody said where a repository is
+    let pel = dns::Repo::new("pel", "https://hub.example/formae.io/pel").unwrap();
+    let changes = run(dns::plan_repos(&zone, &authority, &[pel], &[], 300)).unwrap();
+    run(zone.apply(&changes)).unwrap();
+
+    let planned = run(dns::plan(&zone, &authority, std::slice::from_ref(&roots))).unwrap();
+    assert!(planned.iter().any(|change| change.name() == name));
+    assert!(
+        planned
+            .iter()
+            .any(|change| change.name() == "_repo._opki.formae.io")
+    );
+    let left = dns::only_certificates(planned, &authority);
+    let names: Vec<&str> = left.iter().map(Change::name).collect();
+    assert_eq!(names, ["_opki.formae.io"]);
+    run(zone.apply(&left)).unwrap();
+    assert!(zone.get("_repo._opki.formae.io").is_some());
+    assert_eq!(
+        dns::parse_signed(&zone.get(name).unwrap()).unwrap().len(),
+        2
+    );
+
+    // a build is withdrawn by where it is, and the other stays
+    let changes = run(dns::plan_withdrawn(
+        &zone,
+        &authority,
+        "ops",
+        &[linux.to_string()],
+    ))
+    .unwrap();
+    run(zone.apply(&changes)).unwrap();
+    let kept = dns::parse_signed(&zone.get(name).unwrap()).unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].uri, darwin);
+    // one that is not there is nothing to do
+    assert!(
+        run(dns::plan_withdrawn(
+            &zone,
+            &authority,
+            "ops",
+            &[linux.to_string()]
+        ))
+        .unwrap()
+        .is_empty()
+    );
+    // and with the last withdrawn, the record set goes
+    let changes = run(dns::plan_withdrawn(
+        &zone,
+        &authority,
+        "ops",
+        &[darwin.to_string()],
+    ))
+    .unwrap();
+    assert_eq!(changes, [Change::Delete { name: name.into() }]);
+    run(zone.apply(&changes)).unwrap();
+    assert!(zone.get(name).is_none());
+    assert!(zone.get("_opki.formae.io").is_some());
+}
+
+#[test]
+fn repositories_are_added_replaced_and_removed_on_their_own() {
+    let authority = domain("formae.io");
+    let name = "_repo._opki.formae.io";
+    let zone = MemoryBackend::new();
+    let listed = |zone: &MemoryBackend| -> Vec<(String, String)> {
+        dns::parse_repos(&zone.get(name).unwrap())
+            .unwrap()
+            .into_iter()
+            .map(|repo| (repo.name, repo.uri))
+            .collect()
+    };
+    let repo = |name: &str, uri: &str| dns::Repo::new(name, uri).unwrap();
+    let publish = |add: &[dns::Repo], remove: &[&str]| {
+        let remove: Vec<String> = remove.iter().map(ToString::to_string).collect();
+        let changes = run(dns::plan_repos(&zone, &authority, add, &remove, 300)).unwrap();
+        run(zone.apply(&changes)).unwrap();
+        changes
+    };
+
+    publish(&[repo("pel", "https://hub.example/formae.io/pel")], &[]);
+    publish(&[repo("tools", "https://hub.example/formae.io/tools")], &[]);
+    assert_eq!(listed(&zone).len(), 2);
+    // one of a name that is there takes its place, and the other stays
+    publish(&[repo("pel", "s3://bucket/formae.io/pel")], &[]);
+    assert_eq!(
+        listed(&zone),
+        [
+            ("pel".to_string(), "s3://bucket/formae.io/pel".to_string()),
+            (
+                "tools".to_string(),
+                "https://hub.example/formae.io/tools".to_string()
+            )
+        ]
+    );
+    // said again, there is nothing to do
+    assert!(publish(&[repo("pel", "s3://bucket/formae.io/pel")], &[]).is_empty());
+    // one is taken out, and one that is not there is nothing to do
+    publish(&[], &["tools"]);
+    assert_eq!(listed(&zone).len(), 1);
+    assert!(publish(&[], &["tools"]).is_empty());
+    // with the last taken out, the record set goes
+    let changes = publish(&[], &["pel"]);
+    assert_eq!(changes, [Change::Delete { name: name.into() }]);
+    assert!(zone.get(name).is_none());
+}

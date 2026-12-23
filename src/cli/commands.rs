@@ -4,7 +4,10 @@ use super::{
     fail,
     pki::{self, Entry, PkiDir},
 };
-use crate::{BackendArgs, Ca, Cert, Command, CsrArgs, Dns, ResolverArgs, SignArgs, VerifyArgs};
+use crate::{
+    BackendArgs, Ca, Cert, Command, CsrArgs, Dns, RepoCommand, ResolverArgs, Sig, SigBuild, SigOf,
+    SignArgs, VerifyArgs,
+};
 use opki::{
     Algorithm, Certificate, Digest, Domain, DomainTrust, Envelope, LeafProfile, PrivateKey, Role,
     Signer, SigningKey, Verified, Verifier, ca,
@@ -42,6 +45,8 @@ pub async fn run(ctx: &Context, command: Command) -> CliResult<()> {
         Command::Sign(args) => sign(ctx, args),
         Command::Verify(args) => verify(ctx, args).await,
         Command::Dns(d) => dns_command(ctx, d).await,
+        Command::Sig(s) => sig_command(ctx, s).await,
+        Command::Repo(r) => repo_command(ctx, r).await,
     }
 }
 
@@ -464,9 +469,6 @@ fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
         }
     };
     let envelope = Signer::new(key).sign_digest(read_input(&args.file)?)?;
-    if let Some(name) = &args.name {
-        return keep_signed(ctx, name, &args, envelope);
-    }
     let stdin = args.file == Path::new("-");
     match (&args.output, stdin) {
         (None, true) => print!("{}", envelope.to_json()),
@@ -488,12 +490,10 @@ fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
     Ok(())
 }
 
-/// Keep a signature in the PKI directory as one build of a named file, for
-/// `dns publish` to put in the name's signature records.
-fn keep_signed(ctx: &Context, name: &str, args: &SignArgs, envelope: Envelope) -> CliResult<()> {
-    let config = ctx.config()?;
+/// The tags of a signature record, from how they are given: TAG=VALUE, each once.
+fn tag_map(given: &[String]) -> CliResult<BTreeMap<String, String>> {
     let mut tags = BTreeMap::new();
-    for tag in &args.tags {
+    for tag in given {
         let Some((key, value)) = tag.split_once('=') else {
             return fail(format!("--tag {tag:?} is not TAG=VALUE"));
         };
@@ -501,38 +501,7 @@ fn keep_signed(ctx: &Context, name: &str, args: &SignArgs, envelope: Envelope) -
             return fail(format!("--tag {key} is given twice"));
         }
     }
-    let signed = Signed {
-        uri: args.uri.clone().expect("clap requires --uri with --name"),
-        envelope,
-        tags,
-    };
-    // what cannot be published is refused now, not at the next publish
-    dns::signed_records(
-        config.authority(),
-        name,
-        std::slice::from_ref(&signed),
-        config.ttl(),
-    )?;
-
-    let path = ctx.dir.signed_path(name, &signed);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    let mut text = serde_json::to_string_pretty(&signed).expect("a signature serialises");
-    text.push('\n');
-    pki::replace(&path, &text)?;
-    let record = dns::sig_name(config.authority(), name)?;
-    ctx.out(
-        json!({ "path": path, "record": record, "signed": signed }),
-        || {
-            format!(
-                "signed with key {}\nwrote {}\nthe next `opki dns publish` adds it at {record}\n",
-                signed.envelope.key_id,
-                path.display()
-            )
-        },
-    );
-    Ok(())
+    Ok(tags)
 }
 
 fn resolver(args: &ResolverArgs) -> CliResult<Resolver> {
@@ -714,23 +683,7 @@ fn desired(
         ));
     }
     let ttl = ttl.unwrap_or(config.ttl());
-    let mut sets = dns::desired_records(config.authority(), &certs, ttl, max_value_len)?;
-    if !config.repos.is_empty() {
-        let repos = config
-            .repos
-            .iter()
-            .map(|(name, uri)| {
-                Repo::new(name, uri).map_err(|e| format!("repository {name:?}: {e}"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        sets.push(dns::repo_records(config.authority(), &repos, ttl)?);
-    }
-    for (name, builds) in ctx.dir.signed()? {
-        sets.push(
-            dns::signed_records(config.authority(), &name, &builds, ttl)
-                .map_err(|e| format!("the signatures for {name:?}: {e}"))?,
-        );
-    }
+    let sets = dns::desired_records(config.authority(), &certs, ttl, max_value_len)?;
     Ok(sets)
 }
 
@@ -853,6 +806,196 @@ fn trust_text(trust: &DomainTrust) -> String {
     text
 }
 
+/// Where a name's signature records are published, and with what: what was
+/// said, and otherwise what the directory's `opki.pkl` says, where there is
+/// one. A directory is not needed.
+fn sig_of(ctx: &Context, of: &SigOf) -> CliResult<(Domain, Option<Config>)> {
+    published_at(ctx, of.domain.clone(), of.authority.clone())
+}
+
+/// Where a domain's records are published: under the authority that was
+/// said, or the directory's, or the domain itself. With what the directory's
+/// `opki.pkl` says, where there is one.
+fn published_at(
+    ctx: &Context,
+    domain: Option<Domain>,
+    authority: Option<Domain>,
+) -> CliResult<(Domain, Option<Config>)> {
+    let config = match ctx.dir.config_path().exists() {
+        true => Some(ctx.config()?),
+        false => None,
+    };
+    let Some(domain) = domain.or(config.as_ref().map(|c| c.domain.clone())) else {
+        return fail("no domain: pass --domain, or run this where there is an opki.pkl");
+    };
+    let authority = authority
+        .or(config.as_ref().and_then(|c| c.authority.clone()))
+        .unwrap_or(domain);
+    Ok((authority, config))
+}
+
+async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
+    match command {
+        RepoCommand::Add {
+            name,
+            uri,
+            of,
+            backend: args,
+            ttl,
+            yes,
+        } => {
+            let (authority, config) = published_at(ctx, of.domain, of.authority)?;
+            let ttl = ttl
+                .or(config.as_ref().map(Config::ttl))
+                .unwrap_or(super::config::DEFAULT_TTL);
+            let repo = Repo::new(&name, &uri)?;
+            let backend = backend(&args, config.as_ref()).await?;
+            let changes = dns::plan_repos(&backend, &authority, &[repo], &[], ttl).await?;
+            apply(ctx, &backend, &changes, yes).await
+        }
+        RepoCommand::Record { name, uri, of, ttl } => {
+            let (authority, config) = published_at(ctx, of.domain, of.authority)?;
+            let ttl = ttl
+                .or(config.as_ref().map(Config::ttl))
+                .unwrap_or(super::config::DEFAULT_TTL);
+            let set = dns::repo_records(&authority, &[Repo::new(&name, &uri)?], ttl)?;
+            ctx.out(json!({ "record": set }), || {
+                zone_file(std::slice::from_ref(&set))
+            });
+            Ok(())
+        }
+        RepoCommand::Remove {
+            name,
+            of,
+            backend: args,
+            yes,
+        } => {
+            let (authority, config) = published_at(ctx, of.domain, of.authority)?;
+            let backend = backend(&args, config.as_ref()).await?;
+            let changes = dns::plan_repos(
+                &backend,
+                &authority,
+                &[],
+                &[name],
+                super::config::DEFAULT_TTL,
+            )
+            .await?;
+            apply(ctx, &backend, &changes, yes).await
+        }
+        RepoCommand::List {
+            domain,
+            resolver: args,
+        } => {
+            let found = resolver(&args)?.resolve_repos(&domain).await?;
+            ctx.out(
+                json!({ "domain": found.domain, "authority": found.authority, "repos": found.records, "expires_at": timestamp(found.expires_at) }),
+                || {
+                    let mut text = String::new();
+                    for repo in &found.records {
+                        text.push_str(&format!("{}/{}  {}\n", found.domain, repo.name, repo.uri));
+                    }
+                    if found.records.is_empty() {
+                        text.push_str(&format!("{} publishes no repositories\n", found.domain));
+                    }
+                    text
+                },
+            );
+            Ok(())
+        }
+    }
+}
+
+/// Sign one build of a file.
+fn sig_build(build: &SigBuild) -> CliResult<Signed> {
+    Ok(Signed {
+        uri: build.uri.clone(),
+        envelope: Signer::new(pki::read_key(&build.key)?).sign_digest(read_input(&build.file)?)?,
+        tags: tag_map(&build.tags)?,
+    })
+}
+
+async fn sig_command(ctx: &Context, command: Sig) -> CliResult<()> {
+    match command {
+        Sig::Publish {
+            build,
+            of,
+            backend: args,
+            ttl,
+            yes,
+        } => {
+            let (authority, config) = sig_of(ctx, &of)?;
+            let ttl = ttl
+                .or(config.as_ref().map(Config::ttl))
+                .unwrap_or(super::config::DEFAULT_TTL);
+            let signed = sig_build(&build)?;
+            let backend = backend(&args, config.as_ref()).await?;
+            let changes = dns::plan_signed(
+                &backend,
+                &authority,
+                &of.name,
+                std::slice::from_ref(&signed),
+                ttl,
+            )
+            .await?;
+            apply(ctx, &backend, &changes, yes).await
+        }
+        Sig::Record { build, of, ttl } => {
+            let (authority, config) = sig_of(ctx, &of)?;
+            let ttl = ttl
+                .or(config.as_ref().map(Config::ttl))
+                .unwrap_or(super::config::DEFAULT_TTL);
+            let signed = sig_build(&build)?;
+            let set =
+                dns::signed_records(&authority, &of.name, std::slice::from_ref(&signed), ttl)?;
+            ctx.out(json!({ "record": set, "signed": signed }), || {
+                zone_file(std::slice::from_ref(&set))
+            });
+            Ok(())
+        }
+        Sig::Remove {
+            uris,
+            of,
+            backend: args,
+            yes,
+        } => {
+            let (authority, config) = sig_of(ctx, &of)?;
+            let backend = backend(&args, config.as_ref()).await?;
+            let changes = dns::plan_withdrawn(&backend, &authority, &of.name, &uris).await?;
+            apply(ctx, &backend, &changes, yes).await
+        }
+        Sig::List {
+            domain,
+            name,
+            resolver: args,
+        } => {
+            let found = resolver(&args)?.resolve_signed(&domain, &name).await?;
+            ctx.out(
+                json!({ "domain": found.domain, "authority": found.authority, "name": name, "signed": found.records, "expires_at": timestamp(found.expires_at) }),
+                || {
+                    let mut text = String::new();
+                    for signed in &found.records {
+                        let tags: Vec<String> =
+                            signed.tags.iter().map(|(tag, value)| format!("{tag}={value}")).collect();
+                        text.push_str(&format!(
+                            "{}\n    {}\n    signed at {} with key {}\n    {}\n",
+                            signed.uri,
+                            tags.join(" "),
+                            timestamp(signed.envelope.signed_at),
+                            signed.envelope.key_id,
+                            signed.envelope.digest
+                        ));
+                    }
+                    if found.records.is_empty() {
+                        text.push_str(&format!("{} publishes no signatures for {name:?}\n", found.domain));
+                    }
+                    text
+                },
+            );
+            Ok(())
+        }
+    }
+}
+
 async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
     match command {
         Dns::Records { ttl } => {
@@ -868,6 +1011,9 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
             let backend = backend(&args, Some(&config)).await?;
             let sets = desired(ctx, &config, ttl, backend.max_value_len())?;
             let changes = dns::plan(&backend, config.authority(), &sets).await?;
+            // repositories and signatures are published on their own, and are
+            // not this directory's
+            let changes = dns::only_certificates(changes, config.authority());
             ctx.out(json!({ "changes": changes_json(&changes) }), || {
                 changes_text(&changes)
             });
@@ -882,6 +1028,9 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
             let backend = backend(&args, Some(&config)).await?;
             let sets = desired(ctx, &config, ttl, backend.max_value_len())?;
             let changes = dns::plan(&backend, config.authority(), &sets).await?;
+            // repositories and signatures are published on their own, and are
+            // not this directory's
+            let changes = dns::only_certificates(changes, config.authority());
             apply(ctx, &backend, &changes, yes).await
         }
         Dns::Resolve {
@@ -911,56 +1060,6 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
                     trust_text(&trust)
                 )
             });
-            Ok(())
-        }
-        Dns::Repos {
-            domain,
-            resolver: args,
-        } => {
-            let found = resolver(&args)?.resolve_repos(&domain).await?;
-            ctx.out(
-                json!({ "domain": found.domain, "authority": found.authority, "repos": found.records, "expires_at": timestamp(found.expires_at) }),
-                || {
-                    let mut text = String::new();
-                    for repo in &found.records {
-                        text.push_str(&format!("{}/{}  {}\n", found.domain, repo.name, repo.uri));
-                    }
-                    if found.records.is_empty() {
-                        text.push_str(&format!("{} publishes no repositories\n", found.domain));
-                    }
-                    text
-                },
-            );
-            Ok(())
-        }
-        Dns::Sigs {
-            domain,
-            name,
-            resolver: args,
-        } => {
-            let found = resolver(&args)?.resolve_signed(&domain, &name).await?;
-            ctx.out(
-                json!({ "domain": found.domain, "authority": found.authority, "name": name, "signed": found.records, "expires_at": timestamp(found.expires_at) }),
-                || {
-                    let mut text = String::new();
-                    for signed in &found.records {
-                        let tags: Vec<String> =
-                            signed.tags.iter().map(|(tag, value)| format!("{tag}={value}")).collect();
-                        text.push_str(&format!(
-                            "{}\n    {}\n    signed at {} with key {}\n    {}\n",
-                            signed.uri,
-                            tags.join(" "),
-                            timestamp(signed.envelope.signed_at),
-                            signed.envelope.key_id,
-                            signed.envelope.digest
-                        ));
-                    }
-                    if found.records.is_empty() {
-                        text.push_str(&format!("{} publishes no signatures for {name:?}\n", found.domain));
-                    }
-                    text
-                },
-            );
             Ok(())
         }
         Dns::Refresh {

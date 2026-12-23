@@ -736,15 +736,32 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   signing, as does every `ca` command that loads a certificate with its key.
 - `dns refresh` updates a snapshot written by `dns resolve -o`: revoked certificates leave it, renewed
   ones are replaced. It needs no PKI directory.
-- `opki.pkl` may list the domain's repositories, as `repos { ["name"] = "uri" }`. They are published
-  with everything else.
-- `sign --name <name> --uri <uri>` signs a file for DNS: the signature is kept in the directory under
-  `sigs/<name>/`, one file per build, and the next `dns publish` puts it in the name's signature
-  records. `--tag key=value`, repeatable, adds the tags a build is picked by. Signing the same build
-  again replaces it; deleting its file withdraws it at the next publish.
-- `verify --name <name>` checks a file against the publisher's signature records instead of a
-  signature file: it takes the records whose digest is the file's and verifies their envelopes.
-- `dns repos <domain>` and `dns sigs <domain> <name>` look those records up, with DNSSEC.
+- **What `dns` manages is the PKI: its certificates.** They are what the directory says, and
+  `dns plan` and `dns publish` make the zone match them. Those neither write nor delete a signature
+  record, at any name, nor the repository records: managing a PKI is one thing, and saying what it
+  signed and where its repositories are is another, done by whoever has those to say.
+- **Signatures have commands of their own,** which change one name's record set and nothing else:
+  - `sig publish <file> --name <name> --uri <uri> [--tag key=value]... --key <path>` signs a build
+    and publishes its record. It needs the signing key and no PKI directory: the domain is said
+    with `--domain`, or read from an `opki.pkl` where there is one. This is what a release
+    pipeline runs.
+  - **A record takes the place of any that is there for the same URI,** and the others stay: what
+    is at a URI is one file, and a signature over what was there before says nothing of what is
+    there now.
+  - `sig record` signs a build and prints its record, to add by hand.
+  - `sig remove --name <name> --uri <uri>` withdraws a build. The record set is deleted where
+    nothing is left in it.
+  - `sig list <domain> <name>` looks a name's signature records up, with DNSSEC.
+- **Repositories have commands of their own,** which change the domain's repository record set and
+  nothing else. They need no PKI directory and no key: a repository record is not signed, and is
+  trusted because the zone is.
+  - `repo add <name> <uri>` publishes where a repository is. One of the name that is there is
+    replaced, and the others stay.
+  - `repo record <name> <uri>` prints the record, to add by hand.
+  - `repo remove <name>` takes one out. The record set is deleted where nothing is left in it.
+  - `repo list <domain>` looks a domain's repositories up, with DNSSEC.
+  - **`repos` in `opki.pkl` is an error,** which says to publish each with `repo add`: they were
+    said there in v0.2.0.
 - `sign` and `verify` are thin wrappers over the library's `Signer` and `Verifier`; `--trust` maps to a
   seeded, offline `Verifier`.
 - With no `--signer` and no `--key`, `sign` uses the directory's signer if there is exactly one.

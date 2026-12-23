@@ -89,38 +89,42 @@ by a setup script, for one. Their signatures can go in DNS, beside the certifica
 build is and tags to pick a build by:
 
 ```sh
-opki sign ops-linux-arm64 --name ops \
-    --uri https://downloads.acme.com/ops-1.4.0-linux-arm64 \
-    --tag ver=1.4.0 --tag os=linux --tag arch=arm64
-opki dns publish                                 # adds it at ops._sig._opki.acme.com
+opki sig publish ops-linux-arm64 --name ops \
+    --uri https://downloads.acme.com/linux-arm64/ops \
+    --tag ver=1.4.0 --tag os=linux --tag arch=arm64 \
+    --key release.key.pem --domain acme.com       # adds it at ops._sig._opki.acme.com
 
-opki dns sigs acme.com ops                       # what acme.com publishes for "ops"
+opki sig list acme.com ops                        # what acme.com publishes for "ops"
 opki verify ops-linux-arm64 --publisher acme.com --name ops
+opki sig remove --name ops --uri https://downloads.acme.com/linux-arm64/ops   # withdraw a build
 ```
 
 Each build is one record. A reader that validates DNSSEC can verify the signature, as `opki verify`
 does, or compare the file's SHA-512 with the digest in the record, which a shell script with `curl`
-and `shasum` can do. opki gives the tags no meaning; they are the publisher's. Withdrawing a build is
-deleting its file under `sigs/` and publishing again.
+and `shasum` can do. opki gives the tags no meaning; they are the publisher's.
+
+Signatures are published apart from the PKI. `opki sig publish` needs the signing key and no PKI
+directory, so a release pipeline can hold the one key and nothing else, and it changes the one
+record set and nothing else. A record takes the place of any that is there for the same URI: what is
+at a URI is one file. `opki dns publish` publishes certificates, and neither writes nor deletes a
+signature record. `opki sig record` prints the record to add by hand, for a DNS
+provider without a backend.
 
 ### Say where your repositories are
 
 A domain can name its repositories, so that `acme.com/tools` can be turned into a location:
 
-```pkl
-domain = "acme.com"
-
-repos {
-  ["tools"] = "https://packages.acme.com/acme.com/tools"
-}
-```
-
 ```sh
-opki dns publish
-opki dns repos acme.com                          # acme.com/tools  https://packages.acme.com/…
+opki repo add tools https://packages.acme.com/acme.com/tools --domain acme.com
+opki repo list acme.com                          # acme.com/tools  https://packages.acme.com/…
+opki repo remove tools --domain acme.com
 ```
 
 opki only carries the URI. What it means is for whoever uses the repository.
+
+Like signatures, repositories are published apart from the PKI: `opki repo add` needs no PKI
+directory and no key, changes the one record set, and `opki dns publish` neither writes nor deletes
+it. `opki repo record` prints the record to add by hand.
 
 ### Give someone a signer without holding their key
 

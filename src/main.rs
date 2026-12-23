@@ -43,9 +43,162 @@ enum Command {
     Sign(SignArgs),
     /// Verify a file's signature against a publisher's DNS.
     Verify(VerifyArgs),
-    /// Publish and look up opki's DNS records.
+    /// Publish and look up a PKI's DNS records: its certificates.
     #[command(subcommand)]
     Dns(Dns),
+    /// Say where a domain's repositories are, in DNS, and look them up.
+    ///
+    /// These are apart from a PKI's own records: they need no PKI directory and no key, and
+    /// `opki dns publish` neither writes nor deletes them.
+    #[command(subcommand)]
+    Repo(RepoCommand),
+    /// Publish and look up the signatures of the builds of a named file, in DNS.
+    ///
+    /// These are apart from a PKI's own records: they need the signing key and no PKI
+    /// directory, and `opki dns publish` neither writes nor deletes them.
+    #[command(subcommand)]
+    Sig(Sig),
+}
+
+/// Whose repository records, and where they are published.
+#[derive(Debug, Args)]
+struct RepoOf {
+    /// The domain whose repositories they are. Default: the one in opki.pkl.
+    #[arg(long, value_name = "DOMAIN", env = "OPKI_DOMAIN")]
+    domain: Option<opki::Domain>,
+    /// Where the domain's records are, when it delegates. Default: the one in opki.pkl, or
+    /// the domain.
+    #[arg(long, value_name = "AUTHORITY")]
+    authority: Option<opki::Domain>,
+}
+
+#[derive(Debug, Subcommand)]
+enum RepoCommand {
+    /// Publish where a repository is, changing only the domain's repository records. One of
+    /// the name that is there is replaced. The others stay.
+    Add {
+        /// The repository's name: a DNS label.
+        name: String,
+        /// Where it is.
+        uri: String,
+        #[command(flatten)]
+        of: RepoOf,
+        #[command(flatten)]
+        backend: BackendArgs,
+        #[arg(long)]
+        ttl: Option<u32>,
+        /// Apply without asking.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Print a repository's record, zone-file style, to add by hand. Needs no credentials.
+    Record {
+        name: String,
+        uri: String,
+        #[command(flatten)]
+        of: RepoOf,
+        #[arg(long)]
+        ttl: Option<u32>,
+    },
+    /// Take a repository out of the domain's repository records.
+    Remove {
+        name: String,
+        #[command(flatten)]
+        of: RepoOf,
+        #[command(flatten)]
+        backend: BackendArgs,
+        /// Apply without asking.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Look up the repositories a domain publishes, with DNSSEC.
+    List {
+        domain: opki::Domain,
+        #[command(flatten)]
+        resolver: ResolverArgs,
+    },
+}
+
+/// Whose signature records, and where they are published.
+#[derive(Debug, Args)]
+struct SigOf {
+    /// The name the file is published under: a DNS label.
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    /// The domain that publishes it. Default: the one in opki.pkl.
+    #[arg(long, value_name = "DOMAIN", env = "OPKI_DOMAIN")]
+    domain: Option<opki::Domain>,
+    /// Where the domain's records are, when it delegates. Default: the one in opki.pkl, or
+    /// the domain.
+    #[arg(long, value_name = "AUTHORITY")]
+    authority: Option<opki::Domain>,
+}
+
+/// One build of a file, to sign.
+#[derive(Debug, Args)]
+struct SigBuild {
+    /// The file to sign.
+    file: PathBuf,
+    /// Where this build can be fetched.
+    #[arg(long, value_name = "URI")]
+    uri: String,
+    /// A tag for the record, like ver=1.4.0. May be given more than once.
+    #[arg(long = "tag", value_name = "TAG=VALUE")]
+    tags: Vec<String>,
+    /// The signing key file. It is all that is needed to sign.
+    #[arg(long, value_name = "PATH", env = "OPKI_KEY")]
+    key: PathBuf,
+}
+
+#[derive(Debug, Subcommand)]
+enum Sig {
+    /// Sign a build and publish its signature, changing only the name's signature records.
+    ///
+    /// The record takes the place of any that is there for the same URI. The others stay.
+    Publish {
+        #[command(flatten)]
+        build: SigBuild,
+        #[command(flatten)]
+        of: SigOf,
+        #[command(flatten)]
+        backend: BackendArgs,
+        #[arg(long)]
+        ttl: Option<u32>,
+        /// Apply without asking.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Sign a build and print its signature record, zone-file style, to add by hand. Needs
+    /// no credentials.
+    Record {
+        #[command(flatten)]
+        build: SigBuild,
+        #[command(flatten)]
+        of: SigOf,
+        #[arg(long)]
+        ttl: Option<u32>,
+    },
+    /// Withdraw a build: take the signature records for a URI out of the name's records.
+    Remove {
+        /// The URI of the build. May be given more than once.
+        #[arg(long = "uri", value_name = "URI", required = true)]
+        uris: Vec<String>,
+        #[command(flatten)]
+        of: SigOf,
+        #[command(flatten)]
+        backend: BackendArgs,
+        /// Apply without asking.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Look up the signatures a domain publishes over the builds of a named file, with DNSSEC.
+    List {
+        domain: opki::Domain,
+        /// The file's name, as it was published.
+        name: String,
+        #[command(flatten)]
+        resolver: ResolverArgs,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -149,19 +302,8 @@ struct SignArgs {
     #[arg(long, value_name = "PATH", env = "OPKI_KEY")]
     key: Option<PathBuf>,
     /// Where to write the signature. Default: <file>.opki.json
-    #[arg(short, long, value_name = "PATH", conflicts_with = "name")]
+    #[arg(short, long, value_name = "PATH")]
     output: Option<PathBuf>,
-    /// Publish the signature in DNS as a build of the file with this name, instead of writing
-    /// it beside the file. It is kept in the PKI directory, and the next `dns publish` adds
-    /// it to the name's signature records.
-    #[arg(long, value_name = "NAME", requires = "uri")]
-    name: Option<String>,
-    /// With --name: where this build can be fetched.
-    #[arg(long, value_name = "URI", requires = "name")]
-    uri: Option<String>,
-    /// With --name: a tag for the record, like ver=1.4.0. May be given more than once.
-    #[arg(long = "tag", value_name = "TAG=VALUE", requires = "name")]
-    tags: Vec<String>,
 }
 
 #[derive(Debug, Args)]
@@ -250,20 +392,6 @@ enum Dns {
         /// Export the roots as PEM, for other X.509 software.
         #[arg(long, value_name = "PATH")]
         roots_pem: Option<PathBuf>,
-        #[command(flatten)]
-        resolver: ResolverArgs,
-    },
-    /// Look up the repositories a domain publishes, with DNSSEC.
-    Repos {
-        domain: opki::Domain,
-        #[command(flatten)]
-        resolver: ResolverArgs,
-    },
-    /// Look up the signatures a domain publishes over the builds of a named file, with DNSSEC.
-    Sigs {
-        domain: opki::Domain,
-        /// The file's name, as it was published.
-        name: String,
         #[command(flatten)]
         resolver: ResolverArgs,
     },

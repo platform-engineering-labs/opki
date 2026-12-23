@@ -586,28 +586,54 @@ fn mistakes_are_explained() {
 }
 
 #[test]
-fn repositories_and_file_signatures_are_published_from_the_directory() {
+fn repositories_and_signatures_are_published_on_their_own() {
     use opki::{Digest, VerifyPolicy, verify_digest};
 
     let s = Sandbox::new("published");
-    s.config(
-        "domain = \"acme.com\"\nrepos {\n  [\"tools\"] = \"https://hub.example/repos/acme.com/tools\"\n  [\"pel\"] = \"s3://bucket/acme.com/pel\"\n}\n",
-    );
+    s.config("domain = \"acme.com\"\n");
     s.ok(&["ca", "init"]);
     s.ok(&["ca", "issuer", "issuer-2026"]);
     s.ok(&["ca", "signer", "release"]);
     s.write("ops-linux", "the linux build");
-    s.write("ops-darwin", "the darwin build");
 
-    // signing for DNS keeps the signature in the directory, not beside the file
-    let linux = "https://hub.example/bin/ops-1.4.0-linux-arm64";
-    let signed = s.json(&[
-        "sign",
+    // where a repository is, is a record of its own, and no part of what the
+    // directory is published with
+    let said = s.json(&["repo", "record", "pel", "s3://bucket/acme.com/pel"]);
+    assert_eq!(said["record"]["name"], "_repo._opki.acme.com");
+    let record: dns::TxtRrset = serde_json::from_value(said["record"].clone()).unwrap();
+    let repos = dns::parse_repos(&record).unwrap();
+    assert_eq!(
+        (repos[0].name.as_str(), repos[0].uri.as_str()),
+        ("pel", "s3://bucket/acme.com/pel")
+    );
+    assert!(s.ok(&["repo", "record", "pel", "s3://bucket/acme.com/pel"]).contains(
+        "_repo._opki.acme.com. 300 IN TXT \"v=opki1; k=repo; n=pel; u=s3://bucket/acme.com/pel\""
+    ));
+    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
+    assert!(sets.iter().all(|set| set.name != "_repo._opki.acme.com"));
+    assert!(
+        s.err(&["repo", "record", "Tools", "https://hub.example/x"])
+            .contains("invalid name")
+    );
+
+    // a signature of a build is made with the signing key and no more, and
+    // is a record of its own: nothing of it is kept in the directory
+    let linux = "https://hub.example/get/binaries/linux-arm64/ops";
+    let key = s.path("pki/signers/release.key.pem");
+    let key = key.to_str().unwrap();
+    let build = [
+        "sig",
+        "record",
         "ops-linux",
         "--name",
         "ops",
         "--uri",
         linux,
+        "--key",
+        key,
+    ];
+    let mut tagged = build.to_vec();
+    tagged.extend([
         "--tag",
         "ver=1.4.0",
         "--tag",
@@ -615,162 +641,105 @@ fn repositories_and_file_signatures_are_published_from_the_directory() {
         "--tag",
         "arch=arm64",
     ]);
-    assert_eq!(signed["record"], "ops._sig._opki.acme.com");
+    let signed = s.json(&tagged);
+    assert_eq!(signed["record"]["name"], "ops._sig._opki.acme.com");
     assert_eq!(signed["signed"]["tags"]["os"], "linux");
-    assert!(s.path(signed["path"].as_str().unwrap()).is_file());
-    assert!(
-        signed["path"]
-            .as_str()
-            .unwrap()
-            .starts_with("pki/sigs/ops/")
-    );
+    assert!(!s.path("pki/sigs").exists());
     assert!(!s.path("ops-linux.opki.json").exists());
-    let out = s.ok(&[
-        "sign",
-        "ops-darwin",
-        "--name",
-        "ops",
-        "--uri",
-        "https://hub.example/bin/ops-1.4.0-darwin-arm64",
-        "--tag",
-        "ver=1.4.0",
-        "--tag",
-        "os=darwin",
-        "--tag",
-        "arch=arm64",
-    ]);
-    assert!(out.contains("the next `opki dns publish` adds it at ops._sig._opki.acme.com"));
-
-    // both kinds are among the records to publish
+    assert!(s.ok(&tagged).contains(
+        "ops._sig._opki.acme.com. 300 IN TXT \"v=opki1; k=sig; u=https://hub.example/get/binaries/linux-arm64/ops"
+    ));
+    // and is no part of what the directory is published with
     let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
-    let set = |name: &str| sets.iter().find(|set| set.name == name).unwrap();
-    let repos = dns::parse_repos(set("_repo._opki.acme.com")).unwrap();
-    assert_eq!(
-        repos
-            .iter()
-            .map(|r| (r.name.as_str(), r.uri.as_str()))
-            .collect::<Vec<_>>(),
-        [
-            ("pel", "s3://bucket/acme.com/pel"),
-            ("tools", "https://hub.example/repos/acme.com/tools")
-        ]
-    );
-    let builds = dns::parse_signed(set("ops._sig._opki.acme.com")).unwrap();
-    assert_eq!(builds.len(), 2);
-    let zone = s.ok(&["dns", "records"]);
-    assert!(zone.contains(
-        "_repo._opki.acme.com. 300 IN TXT \"v=opki1; k=repo; n=pel; u=s3://bucket/acme.com/pel\""
-    ));
-    assert!(zone.contains(
-        "ops._sig._opki.acme.com. 300 IN TXT \"v=opki1; k=sig; u=https://hub.example/bin/ops-1.4.0-"
-    ));
+    assert!(sets.iter().all(|set| !set.name.contains("._sig.")));
 
-    // a build is picked by its tags, and what is published verifies for the publisher
-    let build = builds.iter().find(|b| b.tags["os"] == "linux").unwrap();
-    assert_eq!(build.uri, linux);
+    // what it says verifies for the publisher
+    let record: dns::TxtRrset = serde_json::from_value(signed["record"].clone()).unwrap();
+    let builds = dns::parse_signed(&record).unwrap();
+    assert_eq!(builds.len(), 1);
+    assert_eq!(builds[0].uri, linux);
     let digest = Digest::of(b"the linux build");
-    assert_eq!(build.envelope.digest, digest);
+    assert_eq!(builds[0].envelope.digest, digest);
     let snapshot = s.snapshot("acme.com");
     let trust = DomainTrust::from_json(&std::fs::read_to_string(snapshot).unwrap()).unwrap();
     let publisher: Domain = "acme.com".parse().unwrap();
     let policy = VerifyPolicy::at(time::OffsetDateTime::now_utc());
-    let verified = verify_digest(digest, &build.envelope, &publisher, &trust, &policy).unwrap();
+    let verified = verify_digest(digest, &builds[0].envelope, &publisher, &trust, &policy).unwrap();
     assert_eq!(verified.signer.name(), "release");
 
-    // signing the same build again replaces it; removing its file withdraws it
-    s.ok(&[
-        "sign",
+    // the domain is said where there is no directory to say it
+    let elsewhere = [
+        "--dir",
+        "nowhere",
+        "sig",
+        "record",
         "ops-linux",
         "--name",
         "ops",
         "--uri",
         linux,
-        "--tag",
-        "ver=1.4.1",
-    ]);
-    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
-    let builds = dns::parse_signed(
-        sets.iter()
-            .find(|s| s.name.starts_with("ops._sig"))
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(builds.len(), 2);
-    assert!(
-        builds
-            .iter()
-            .any(|b| b.tags.get("ver").map(String::as_str) == Some("1.4.1"))
-    );
-    std::fs::remove_dir_all(s.path("pki/sigs")).unwrap();
-    let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
-    assert!(sets.iter().all(|set| !set.name.contains("._sig.")));
+        "--key",
+        key,
+    ];
+    assert!(s.err(&elsewhere).contains("--domain"));
+    let mut said = elsewhere.to_vec();
+    said.extend(["--domain", "other.example"]);
+    assert!(s.ok(&said).contains("ops._sig._opki.other.example."));
 
-    // mistakes are explained before anything is written
+    // mistakes are explained
+    let with = |more: &[&'static str]| {
+        let mut all = build.to_vec();
+        all.extend(more.iter().copied());
+        all
+    };
     assert!(
-        s.err(&["sign", "ops-linux", "--name", "ops"])
+        s.err(&["sig", "record", "ops-linux", "--name", "ops", "--key", key])
             .contains("--uri")
     );
     assert!(
-        s.err(&["sign", "ops-linux", "--uri", linux])
+        s.err(&["sig", "record", "ops-linux", "--uri", linux, "--key", key])
             .contains("--name")
     );
     assert!(
-        s.err(&["sign", "ops-linux", "--name", "Ops", "--uri", linux])
-            .contains("invalid name")
+        s.err(&[
+            "sig",
+            "record",
+            "ops-linux",
+            "--name",
+            "Ops",
+            "--uri",
+            linux,
+            "--key",
+            key
+        ])
+        .contains("invalid name")
     );
     assert!(
         s.err(&[
-            "sign",
+            "sig",
+            "record",
             "ops-linux",
             "--name",
             "ops",
             "--uri",
-            "hub.example/ops"
+            "hub.example/ops",
+            "--key",
+            key
         ])
         .contains("scheme")
     );
+    assert!(s.err(&with(&["--tag", "ver"])).contains("TAG=VALUE"));
     assert!(
-        s.err(&[
-            "sign",
-            "ops-linux",
-            "--name",
-            "ops",
-            "--uri",
-            linux,
-            "--tag",
-            "ver"
-        ])
-        .contains("TAG=VALUE")
+        s.err(&with(&["--tag", "ver=1", "--tag", "ver=2"]))
+            .contains("twice")
     );
+    assert!(s.err(&with(&["--tag", "alg=x"])).contains("opki's own"));
+    // signing a file to keep beside it knows nothing of names
     assert!(
-        s.err(&[
-            "sign",
-            "ops-linux",
-            "--name",
-            "ops",
-            "--uri",
-            linux,
-            "--tag",
-            "ver=1",
-            "--tag",
-            "ver=2"
-        ])
-        .contains("twice")
+        s.err(&["sign", "ops-linux", "--name", "ops"])
+            .contains("--name")
     );
-    assert!(
-        s.err(&[
-            "sign",
-            "ops-linux",
-            "--name",
-            "ops",
-            "--uri",
-            linux,
-            "--tag",
-            "alg=x"
-        ])
-        .contains("opki's own")
-    );
-    assert!(!s.path("pki/sigs").exists());
-    s.config("domain = \"acme.com\"\nrepos {\n  [\"Tools\"] = \"https://hub.example/x\"\n}\n");
-    assert!(s.err(&["dns", "records"]).contains("repository \"Tools\""));
+    // repositories were said in opki.pkl once, and one that still is says where they went
+    s.config("domain = \"acme.com\"\nrepos {\n  [\"tools\"] = \"https://hub.example/x\"\n}\n");
+    assert!(s.err(&["dns", "records"]).contains("opki repo add"));
 }

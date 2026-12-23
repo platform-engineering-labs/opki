@@ -19,9 +19,10 @@ pub struct Config {
     pub validity: Validity,
     #[serde(default)]
     pub dns: Dns,
-    /// The repositories the domain publishes: a name, and the URI it is at.
+    /// Where repositories used to be said. They are published with `opki
+    /// repo` now, and one that is still here is an error that says so.
     #[serde(default)]
-    pub repos: BTreeMap<String, String>,
+    repos: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -51,7 +52,14 @@ impl Config {
                 path.display()
             ));
         }
-        Ok(pelz::cli::load_pkl(path)?)
+        let config: Config = pelz::cli::load_pkl(path)?;
+        if !config.repos.is_empty() {
+            return fail(format!(
+                "{} has `repos`: repositories are no longer said in opki.pkl. Publish each with `opki repo add <name> <uri>`, and take `repos` out",
+                path.display()
+            ));
+        }
+        Ok(config)
     }
 
     /// Where this PKI's records are published: the authority if set, otherwise the domain.

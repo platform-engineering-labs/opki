@@ -13,7 +13,10 @@ mod resolver;
 #[cfg(feature = "route53")]
 mod route53;
 
-pub use publish::{Change, MemoryBackend, TxtBackend, plan};
+pub use publish::{
+    Change, MemoryBackend, TxtBackend, only_certificates, plan, plan_repos, plan_signed,
+    plan_withdrawn,
+};
 pub use records::{
     Published, Repo, Signed, TxtRrset, cert_name, delegate_record, desired_records, opki_name,
     parse_cert, parse_published, parse_repos, parse_signed, repo_name, repo_records, sig_name,
