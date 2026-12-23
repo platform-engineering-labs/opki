@@ -3,7 +3,7 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.3.0 - 2026-12-23
 
 Managing a PKI's DNS is its certificates, and no more. Signatures and repositories are published
 apart from it, each with commands of its own. This changes the command line of v0.2.0.
