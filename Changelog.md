@@ -3,6 +3,14 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## v0.4.0 - 2026-12-24
+
+- pelz is v0.2.0. opki's errors carry their codes by pelz's `Code`, so a program that uses opki
+  with pelz moves to pelz v0.2.0 with it.
+- `opki.pkl` is evaluated with `pklr` 8.0.0, where it was 7, through pelz. pklr 8 refuses an
+  inherited property that is left undefined, as Pkl does, so a configuration that pklr 7 accepted
+  wrongly may now be refused.
+
 ## v0.3.0 - 2026-12-23
 
 Managing a PKI's DNS is its certificates, and no more. Signatures and repositories are published

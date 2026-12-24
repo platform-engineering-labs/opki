@@ -919,7 +919,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1730,7 +1730,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "opki"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aws-config",
  "aws-lc-rs",
@@ -1784,8 +1784,8 @@ dependencies = [
 
 [[package]]
 name = "pelz"
-version = "0.1.0"
-source = "git+https://github.com/platform-engineering-labs/pelz?tag=v0.1.0#77fdedb52694f4dab92f5273133699f3c2d64bbc"
+version = "0.2.0"
+source = "git+https://github.com/platform-engineering-labs/pelz?tag=v0.2.0#d027ac8b61873a93365612fd979a44a325912561"
 dependencies = [
  "clap",
  "pklr",
@@ -1824,9 +1824,9 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pklr"
-version = "7.0.1"
+version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20b8ddb12f7c4edcbae6bef6088519ebc3b664dc9afd117de6e4511eeb66191c"
+checksum = "b20d69441647898aff7a7d844a0aa0a4cfbf03741fd94ca10535845176483ed2"
 dependencies = [
  "fancy-regex",
  "indexmap",
