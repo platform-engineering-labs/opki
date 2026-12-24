@@ -31,6 +31,18 @@ host cannot use one publisher's signers for another.
 
 ## Install
 
+With [Orbital](https://github.com/platform-engineering-labs/orbitalv3), from the
+`platform.engineering/pel` repository, for Linux on x86-64 and arm64 and macOS on arm64:
+
+```sh
+ops install opki
+```
+
+Each release also has the program for Linux on x86-64 and macOS on arm64 as a `tar.gz`, on its
+[page](https://github.com/platform-engineering-labs/opki/releases).
+
+Or build it from source:
+
 ```sh
 cargo install --git https://github.com/platform-engineering-labs/opki
 ```
