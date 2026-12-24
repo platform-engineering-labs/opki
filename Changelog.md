@@ -3,6 +3,13 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## v0.4.1 - 2026-12-24
+
+- opki is an [Orbital](https://github.com/platform-engineering-labs/orbitalv3) package,
+  `platform.engineering/opki`, for Linux on x86-64 and arm64 and macOS on arm64. A release builds
+  and signs it with `ops`, publishes it to the `platform.engineering/pel` repository, and attaches
+  the packages to the GitHub release. Install it with `ops install opki`.
+
 ## v0.4.0 - 2026-12-24
 
 - pelz is v0.2.0. opki's errors carry their codes by pelz's `Code`, so a program that uses opki

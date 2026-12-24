@@ -1,0 +1,17 @@
+amends "orbital:/opkg.pkl"
+
+import "pkl:semver"
+
+// opki, as an Orbital package:
+//
+//   VERSION=1.2.3 ops opkg build Opkgfile --sign
+//
+// What goes in is `dist/` beside this file, laid out as it is in a tree:
+// the program at `dist/bin/opki`.
+
+name = "opki"
+version = semver.Version(read("env:VERSION"))
+publisher = "platform.engineering"
+license = "Apache-2.0"
+summary = "opki - public key distribution through DNS"
+description = "A DNSSEC-published X.509 PKI for signing and verifying artifacts"
