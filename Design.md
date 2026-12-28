@@ -646,7 +646,7 @@ validity {
 }
 
 dns {
-  ttl = 300
+  ttl = 3600                  // optional; an hour when omitted
   backend = "route53"
   zoneId = "Z0123456789ABC"   // optional; found by name when omitted
 }

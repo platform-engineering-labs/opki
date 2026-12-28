@@ -42,7 +42,7 @@ pub struct Dns {
     pub zone_id: Option<String>,
 }
 
-pub const DEFAULT_TTL: u32 = 300;
+pub const DEFAULT_TTL: u32 = 3600;
 
 impl Config {
     pub fn load(path: &Path) -> CliResult<Config> {

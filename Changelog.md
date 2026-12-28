@@ -3,6 +3,14 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## v0.4.2 - 2026-12-28
+
+- **Records are published with a TTL of an hour** where none is said: it was five minutes. A TTL
+  in `opki.pkl`, or given with `--ttl`, is used as before. The records a domain already has are
+  given the new TTL the next time they are published, since a change of TTL is an update.
+  A longer TTL means fewer lookups, and that a withdrawn key or signature may take up to an hour
+  to stop being served from a resolver's cache.
+
 ## v0.4.1 - 2026-12-24
 
 - opki is an [Orbital](https://github.com/platform-engineering-labs/orbitalv3) package,

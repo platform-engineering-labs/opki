@@ -171,7 +171,7 @@ The publisher adds one record to its own (DNSSEC-signed) zone, which `opki dns d
 
 ```sh
 opki dns delegate acme.com --to acme-com.hosted.example.net
-# _opki.acme.com. 300 IN TXT "v=opki1; k=delegate; d=acme-com.hosted.example.net"
+# _opki.acme.com. 3600 IN TXT "v=opki1; k=delegate; d=acme-com.hosted.example.net"
 ```
 
 ### Renew and revoke
