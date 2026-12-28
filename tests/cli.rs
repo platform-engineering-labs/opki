@@ -433,6 +433,25 @@ fn requests_keep_the_key_with_its_holder() {
 }
 
 #[test]
+fn a_ttl_is_said_for_each_kind_of_record() {
+    let s = Sandbox::new("ttls");
+    // one of the two: the other is its default
+    s.config("domain = \"acme.com\"\ndns {\n  ttl { pki = 900 }\n}\n");
+    assert!(
+        s.ok(&["repo", "record", "pel", "s3://bucket/acme.com/pel"])
+            .contains(" 300 IN TXT ")
+    );
+    // one number for every record, as it was, says how it is written now
+    s.config("domain = \"acme.com\"\ndns {\n  ttl = 300\n}\n");
+    let said = s.err(&["repo", "record", "pel", "s3://bucket/acme.com/pel"]);
+    assert!(said.contains("ttl { pki = 300; records = 300 }"), "{said}");
+    // and what is neither says what it takes
+    s.config("domain = \"acme.com\"\ndns {\n  ttl { bogus = 1 }\n}\n");
+    let said = s.err(&["repo", "record", "pel", "s3://bucket/acme.com/pel"]);
+    assert!(said.contains("takes `pki` and `records`"), "{said}");
+}
+
+#[test]
 fn config_defaults_and_flags() {
     let s = Sandbox::new("config");
     s.config(
@@ -446,7 +465,10 @@ validity {
   signer = "30d"
 }
 dns {
-  ttl = 120
+  ttl {
+    pki = 120
+    records = 45
+  }
 }
 "#,
     );
@@ -499,6 +521,11 @@ dns {
     ));
     // long values are cut into 255-byte strings
     assert!(zone.contains("\" \""));
+    // repository and signature records have a TTL of their own
+    assert!(
+        s.ok(&["repo", "record", "pel", "s3://bucket/acme.com/pel"])
+            .contains(" 45 IN TXT ")
+    );
     assert!(
         s.ok(&["dns", "records", "--ttl", "5"])
             .contains(" 5 IN TXT ")

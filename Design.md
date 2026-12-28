@@ -646,16 +646,21 @@ validity {
 }
 
 dns {
-  ttl = 3600                  // optional: see below
+  ttl {
+    pki = 3600                // roots, certificates and the delegate record
+    records = 300             // repository and signature records
+  }
   backend = "route53"
   zoneId = "Z0123456789ABC"   // optional; found by name when omitted
 }
 ```
 
-Only `domain` is required. Where `dns.ttl` is left out, the records of the PKI (the roots and
-certificates, and the record that delegates a domain) are published with a TTL of an hour, and
-repository and signature records with five minutes, since those change with every release. Where
-it is given, it is the TTL of every record. Being Pkl, a host with many publishers can keep one shared module of defaults
+Only `domain` is required. A TTL is said for each kind of record, and either may be left out. The
+records of the PKI (the roots and certificates, and the record that delegates a domain) are
+published with a TTL of an hour where none is said: they change seldom, and are looked up for every
+verification. Repository and signature records are published with five minutes, since those change
+with every release. `--ttl` on a command is the TTL of what that command publishes. `dns.ttl` as one
+number, as it was before v0.5.0, is an error that says how to write it. Being Pkl, a host with many publishers can keep one shared module of defaults
 and a few lines per publisher that amend it.
 
 What stays JSON: files opki writes for itself or for other programs, namely signature

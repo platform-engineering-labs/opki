@@ -36,10 +36,38 @@ pub struct Validity {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dns {
-    pub ttl: Option<u32>,
+    #[serde(default)]
+    pub ttl: Ttl,
     pub backend: Option<String>,
     #[serde(rename = "zoneId")]
     pub zone_id: Option<String>,
+}
+
+/// The TTLs records are published with, by what the records are.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Ttl {
+    Each(Ttls),
+    /// One number for every record, as it used to be said: an error that
+    /// says how it is said now.
+    One(u32),
+    /// Anything else: an error that says what it takes.
+    Other(serde::de::IgnoredAny),
+}
+
+impl Default for Ttl {
+    fn default() -> Ttl {
+        Ttl::Each(Ttls::default())
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ttls {
+    /// Of the roots and certificates, and the record that delegates a domain.
+    pub pki: Option<u32>,
+    /// Of repository and signature records.
+    pub records: Option<u32>,
 }
 
 /// The TTL of the records of the PKI where none is said: the roots and
@@ -66,7 +94,27 @@ impl Config {
                 path.display()
             ));
         }
+        if let Ttl::One(ttl) = config.dns.ttl {
+            return fail(format!(
+                "{} has `dns.ttl = {ttl}`: a TTL is now said for each kind of record. Write `ttl {{ pki = {ttl}; records = {ttl} }}`, or leave either out for its default (pki {DEFAULT_TTL}, records {RECORD_TTL})",
+                path.display()
+            ));
+        }
+        if let Ttl::Other(_) = config.dns.ttl {
+            return fail(format!(
+                "{}: `dns.ttl` takes `pki` and `records`, each a number of seconds: `ttl {{ pki = {DEFAULT_TTL}; records = {RECORD_TTL} }}`",
+                path.display()
+            ));
+        }
         Ok(config)
+    }
+
+    fn ttls(&self) -> (Option<u32>, Option<u32>) {
+        match &self.dns.ttl {
+            Ttl::Each(each) => (each.pki, each.records),
+            Ttl::One(ttl) => (Some(*ttl), Some(*ttl)),
+            Ttl::Other(_) => (None, None),
+        }
     }
 
     /// Where this PKI's records are published: the authority if set, otherwise the domain.
@@ -76,13 +124,13 @@ impl Config {
 
     /// The TTL of the PKI's records: what the file says, or an hour.
     pub fn ttl(&self) -> u32 {
-        self.dns.ttl.unwrap_or(DEFAULT_TTL)
+        self.ttls().0.unwrap_or(DEFAULT_TTL)
     }
 
     /// The TTL of repository and signature records: what the file says, or
     /// five minutes.
     pub fn record_ttl(&self) -> u32 {
-        self.dns.ttl.unwrap_or(RECORD_TTL)
+        self.ttls().1.unwrap_or(RECORD_TTL)
     }
 
     /// The validity configured for a role, if any.
