@@ -607,7 +607,7 @@ fn repositories_and_signatures_are_published_on_their_own() {
         ("pel", "s3://bucket/acme.com/pel")
     );
     assert!(s.ok(&["repo", "record", "pel", "s3://bucket/acme.com/pel"]).contains(
-        "_repo._opki.acme.com. 3600 IN TXT \"v=opki1; k=repo; n=pel; u=s3://bucket/acme.com/pel\""
+        "_repo._opki.acme.com. 300 IN TXT \"v=opki1; k=repo; n=pel; u=s3://bucket/acme.com/pel\""
     ));
     let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();
     assert!(sets.iter().all(|set| set.name != "_repo._opki.acme.com"));
@@ -647,7 +647,7 @@ fn repositories_and_signatures_are_published_on_their_own() {
     assert!(!s.path("pki/sigs").exists());
     assert!(!s.path("ops-linux.opki.json").exists());
     assert!(s.ok(&tagged).contains(
-        "ops._sig._opki.acme.com. 3600 IN TXT \"v=opki1; k=sig; u=https://hub.example/get/binaries/linux-arm64/ops"
+        "ops._sig._opki.acme.com. 300 IN TXT \"v=opki1; k=sig; u=https://hub.example/get/binaries/linux-arm64/ops"
     ));
     // and is no part of what the directory is published with
     let sets: Vec<dns::TxtRrset> = serde_json::from_value(s.json(&["dns", "records"])).unwrap();

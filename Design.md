@@ -646,13 +646,16 @@ validity {
 }
 
 dns {
-  ttl = 3600                  // optional; an hour when omitted
+  ttl = 3600                  // optional: see below
   backend = "route53"
   zoneId = "Z0123456789ABC"   // optional; found by name when omitted
 }
 ```
 
-Only `domain` is required. Being Pkl, a host with many publishers can keep one shared module of defaults
+Only `domain` is required. Where `dns.ttl` is left out, the records of the PKI (the roots and
+certificates, and the record that delegates a domain) are published with a TTL of an hour, and
+repository and signature records with five minutes, since those change with every release. Where
+it is given, it is the TTL of every record. Being Pkl, a host with many publishers can keep one shared module of defaults
 and a few lines per publisher that amend it.
 
 What stays JSON: files opki writes for itself or for other programs, namely signature

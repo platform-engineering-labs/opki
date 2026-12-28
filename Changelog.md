@@ -5,11 +5,13 @@ the version is 0.x, a minor release may change the API.
 
 ## v0.4.2 - 2026-12-28
 
-- **Records are published with a TTL of an hour** where none is said: it was five minutes. A TTL
-  in `opki.pkl`, or given with `--ttl`, is used as before. The records a domain already has are
-  given the new TTL the next time they are published, since a change of TTL is an update.
-  A longer TTL means fewer lookups, and that a withdrawn key or signature may take up to an hour
-  to stop being served from a resolver's cache.
+- **The records of a PKI are published with a TTL of an hour** where none is said: it was five
+  minutes. Those are the roots and certificates, and the record that delegates a domain.
+  Repository and signature records keep five minutes, since they change with every release.
+  A TTL in `opki.pkl`, or given with `--ttl`, is used for every record as before. The records
+  a domain already has are given the new TTL the next time they are published, since a change
+  of TTL is an update. A longer TTL means fewer lookups, and that a withdrawn key may take up
+  to an hour to stop being served from a resolver's cache.
 
 ## v0.4.1 - 2026-12-24
 

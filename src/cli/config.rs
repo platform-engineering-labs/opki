@@ -42,7 +42,14 @@ pub struct Dns {
     pub zone_id: Option<String>,
 }
 
+/// The TTL of the records of the PKI where none is said: the roots and
+/// certificates, and the record that delegates a domain. They change seldom,
+/// and are looked up for every verification.
 pub const DEFAULT_TTL: u32 = 3600;
+
+/// The TTL of repository and signature records where none is said. They
+/// change with every release, so what was published is seen soon.
+pub const RECORD_TTL: u32 = 300;
 
 impl Config {
     pub fn load(path: &Path) -> CliResult<Config> {
@@ -67,8 +74,15 @@ impl Config {
         self.authority.as_ref().unwrap_or(&self.domain)
     }
 
+    /// The TTL of the PKI's records: what the file says, or an hour.
     pub fn ttl(&self) -> u32 {
         self.dns.ttl.unwrap_or(DEFAULT_TTL)
+    }
+
+    /// The TTL of repository and signature records: what the file says, or
+    /// five minutes.
+    pub fn record_ttl(&self) -> u32 {
+        self.dns.ttl.unwrap_or(RECORD_TTL)
     }
 
     /// The validity configured for a role, if any.

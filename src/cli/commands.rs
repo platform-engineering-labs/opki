@@ -846,8 +846,8 @@ async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
         } => {
             let (authority, config) = published_at(ctx, of.domain, of.authority)?;
             let ttl = ttl
-                .or(config.as_ref().map(Config::ttl))
-                .unwrap_or(super::config::DEFAULT_TTL);
+                .or(config.as_ref().map(Config::record_ttl))
+                .unwrap_or(super::config::RECORD_TTL);
             let repo = Repo::new(&name, &uri)?;
             let backend = backend(&args, config.as_ref()).await?;
             let changes = dns::plan_repos(&backend, &authority, &[repo], &[], ttl).await?;
@@ -856,8 +856,8 @@ async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
         RepoCommand::Record { name, uri, of, ttl } => {
             let (authority, config) = published_at(ctx, of.domain, of.authority)?;
             let ttl = ttl
-                .or(config.as_ref().map(Config::ttl))
-                .unwrap_or(super::config::DEFAULT_TTL);
+                .or(config.as_ref().map(Config::record_ttl))
+                .unwrap_or(super::config::RECORD_TTL);
             let set = dns::repo_records(&authority, &[Repo::new(&name, &uri)?], ttl)?;
             ctx.out(json!({ "record": set }), || {
                 zone_file(std::slice::from_ref(&set))
@@ -877,7 +877,7 @@ async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
                 &authority,
                 &[],
                 &[name],
-                super::config::DEFAULT_TTL,
+                super::config::RECORD_TTL,
             )
             .await?;
             apply(ctx, &backend, &changes, yes).await
@@ -925,8 +925,8 @@ async fn sig_command(ctx: &Context, command: Sig) -> CliResult<()> {
         } => {
             let (authority, config) = sig_of(ctx, &of)?;
             let ttl = ttl
-                .or(config.as_ref().map(Config::ttl))
-                .unwrap_or(super::config::DEFAULT_TTL);
+                .or(config.as_ref().map(Config::record_ttl))
+                .unwrap_or(super::config::RECORD_TTL);
             let signed = sig_build(&build)?;
             let backend = backend(&args, config.as_ref()).await?;
             let changes = dns::plan_signed(
@@ -942,8 +942,8 @@ async fn sig_command(ctx: &Context, command: Sig) -> CliResult<()> {
         Sig::Record { build, of, ttl } => {
             let (authority, config) = sig_of(ctx, &of)?;
             let ttl = ttl
-                .or(config.as_ref().map(Config::ttl))
-                .unwrap_or(super::config::DEFAULT_TTL);
+                .or(config.as_ref().map(Config::record_ttl))
+                .unwrap_or(super::config::RECORD_TTL);
             let signed = sig_build(&build)?;
             let set =
                 dns::signed_records(&authority, &of.name, std::slice::from_ref(&signed), ttl)?;
