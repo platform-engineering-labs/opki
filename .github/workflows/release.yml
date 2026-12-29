@@ -215,7 +215,7 @@ jobs:
         run: |
           set -euo pipefail
           ops publish out/*.opkg --channel "$CHANNEL"
-          ops repo check
+          ops repo verify
 
   release:
     needs: [build, publish]
