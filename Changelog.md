@@ -3,7 +3,7 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.6.0 - 2026-12-31
 
 Changed, in what `opki` says to a person at a terminal. What it says to a pipe or a file, and
 with `--json`, is as it was.
