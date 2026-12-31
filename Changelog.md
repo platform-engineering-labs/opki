@@ -3,6 +3,16 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added, for a signature that is kept in a format other than opki's envelope:
+
+- **`verify_chain`** checks that a key is that of a signer certified for a publisher when it
+  signed: the steps of the verification algorithm that find the chain in a snapshot, check
+  it and check the times, without the envelope's own. `verify_digest` does as it did.
+- **`Certificate::verify_signature`** checks a signature over bytes under a certificate's
+  key, in the encoding `SigningKey::sign` gives.
+
 ## v0.6.0 - 2026-12-31
 
 Changed, in what `opki` says to a person at a terminal. What it says to a pipe or a file, and

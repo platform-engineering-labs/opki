@@ -29,7 +29,7 @@ pub use key_id::KeyId;
 pub use signer::Signer;
 pub use trust::DomainTrust;
 pub use verifier::{Verifier, VerifierBuilder};
-pub use verify::{Verified, VerifyPolicy, verify_digest};
+pub use verify::{Verified, VerifyPolicy, verify_chain, verify_digest};
 
 /// Compiles the examples in the README as doctests.
 #[cfg(doctest)]

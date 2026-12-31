@@ -1,6 +1,6 @@
 use crate::{
     Algorithm, Domain, Error, KeyId, Result, SigningKey,
-    key::{PublicKeyInfo, parse_public_key, verify_x509_signature},
+    key::{PublicKeyInfo, parse_public_key, verify_signature, verify_x509_signature},
 };
 use std::fmt;
 use time::OffsetDateTime;
@@ -382,6 +382,22 @@ impl Certificate {
     /// Whether this certificate is for `key`.
     pub fn matches_key(&self, key: &dyn SigningKey) -> bool {
         self.public_key_der == key.public_key_der()
+    }
+
+    /// Check that `signature` is one over `message` by the certified key, in
+    /// the encoding [`SigningKey::sign`] gives: 64 bytes for Ed25519,
+    /// fixed-width `r || s` (64 bytes) for ECDSA P-256, and modulus-length
+    /// bytes for RSA.
+    ///
+    /// This is for a signature that is kept in a format other than opki's
+    /// envelope, by a signer whose chain was checked with
+    /// [`verify_chain`](crate::verify_chain). It says nothing of the
+    /// certificate itself.
+    pub fn verify_signature(&self, message: &[u8], signature: &[u8]) -> Result<()> {
+        match verify_signature(&self.public_key(), message, signature) {
+            true => Ok(()),
+            false => Err(Error::BadSignature),
+        }
     }
 
     pub(crate) fn public_key(&self) -> PublicKeyInfo {
