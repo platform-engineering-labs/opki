@@ -3,7 +3,7 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.7.0 - 2026-12-31
 
 Added, for a signature that is kept in a format other than opki's envelope:
 
