@@ -774,6 +774,11 @@ opki dns delegate <domain> --to <authority> [--backend route53 [--zone-id <id>] 
   seeded, offline `Verifier`.
 - With no `--signer` and no `--key`, `sign` uses the directory's signer if there is exactly one.
 - Global: `--json` for machine-readable output, errors included. `sign`/`verify` accept `-` for stdin.
+- What is said to a person at a terminal is laid out to be read, as `ops` lays it out: marks,
+  tables without borders, a spinner for what takes time, an error as a headline and its detail.
+  What is said to a pipe or a file is plain and stays as it is, so that what reads it does not
+  have it changed under it. Standard output and standard error are each taken as what they are.
+  Color never says a thing alone, and `NO_COLOR` takes it away and leaves the layout.
 - Environment equivalents: `OPKI_DIR`, `OPKI_JSON`, `OPKI_ALG`, `OPKI_KEY`, `OPKI_PUBLISHER`,
   `OPKI_RESOLVER`, `OPKI_NO_DNS_FALLBACK`, `OPKI_DNS_BACKEND`, `OPKI_DNS_ZONE_ID`.
 - `opki.pkl` is read strictly: a field it does not know is an error, so a misspelt one is not silently

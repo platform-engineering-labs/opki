@@ -1,3 +1,4 @@
+use super::out::{Mark, Out};
 use super::{
     CliResult,
     config::{Config, parse_duration},
@@ -13,7 +14,7 @@ use opki::{
     Signer, SigningKey, Verified, Verifier, ca,
     dns::{self, Change, Repo, Resolver, Route53, Signed, TxtBackend, TxtRrset},
 };
-use pelz::{cli::confirm, path::with_suffix};
+use pelz::path::with_suffix;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -24,6 +25,8 @@ use time::OffsetDateTime;
 pub struct Context {
     pub dir: PkiDir,
     pub json: bool,
+    /// How what is said is said: to a person, a pipe or a program.
+    pub term: Out,
 }
 
 impl Context {
@@ -31,9 +34,25 @@ impl Context {
         Config::load(&self.dir.config_path())
     }
 
-    /// Print a result: the JSON value with `--json`, the text otherwise.
+    /// Print a result: the JSON value with `--json`, the text otherwise,
+    /// which is the same to a person and to a pipe: a zone file, which is
+    /// what it is wherever it goes.
     fn out(&self, value: serde_json::Value, text: impl FnOnce() -> String) {
-        pelz::cli::Output::new(self.json).print(value, text);
+        self.term.say(value, |_| text());
+    }
+
+    /// Print a result: the JSON value with `--json`, `rich` to a person at
+    /// a terminal, and `plain` to a pipe or a file, as it has always been.
+    fn say(
+        &self,
+        value: serde_json::Value,
+        plain: impl FnOnce() -> String,
+        rich: impl FnOnce(&Out) -> String,
+    ) {
+        self.term.say(value, |out| match out.is_rich() {
+            true => rich(out),
+            false => plain(),
+        });
     }
 }
 
@@ -84,6 +103,38 @@ fn cert_text(cert: &Certificate) -> String {
         timestamp(cert.not_before()),
         timestamp(cert.not_after()),
     )
+}
+
+/// A time as its day, `2026-12-31`: what a person reads of when a
+/// certificate ends.
+fn day(t: OffsetDateTime) -> String {
+    format!("{:04}-{:02}-{:02}", t.year(), u8::from(t.month()), t.day())
+}
+
+/// A certificate as a person reads one: each thing it says, a row each.
+fn cert_rich(out: &Out, cert: &Certificate) -> String {
+    let fields = out.fields(vec![
+        ("role", cert.role().to_string()),
+        ("domain", cert.domain().to_string()),
+        ("name", out.name(cert.name())),
+        ("key id", cert.key_id().to_string()),
+        ("issuer key", cert.issuer_key_id().to_string()),
+        ("algorithm", cert.algorithm().to_string()),
+        ("serial", hex::encode(cert.serial())),
+        ("valid from", timestamp(cert.not_before())),
+        ("valid until", timestamp(cert.not_after())),
+    ]);
+    format!("{fields}\n")
+}
+
+/// What to do next, under what was done: of less weight than it.
+fn next(out: &Out, text: &str) -> String {
+    format!("  {}\n", out.faint(text))
+}
+
+/// A line that says something was done.
+fn done(out: &Out, text: &str) -> String {
+    format!("{} {text}\n", out.mark(Mark::Ok))
 }
 
 fn generate_key(alg: Option<Algorithm>, config: Option<&Config>) -> CliResult<PrivateKey> {
@@ -228,14 +279,28 @@ fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
                 OffsetDateTime::now_utc() + length,
             )?;
             pki::replace(&entry.cert_path, &renewed.to_pem())?;
-            ctx.out(json!({ "renewed": cert_json(&renewed), "path": entry.cert_path }), || {
-                format!(
-                    "renewed {} {:?}: valid until {}\nrun `opki dns publish` to replace its record\n",
-                    renewed.role(),
-                    renewed.name(),
-                    timestamp(renewed.not_after())
-                )
-            });
+            ctx.say(
+                json!({ "renewed": cert_json(&renewed), "path": entry.cert_path }),
+                || {
+                    format!(
+                        "renewed {} {:?}: valid until {}\nrun `opki dns publish` to replace its record\n",
+                        renewed.role(),
+                        renewed.name(),
+                        timestamp(renewed.not_after())
+                    )
+                },
+                |out| {
+                    done(
+                        out,
+                        &format!(
+                            "renewed {} {}  {}",
+                            renewed.role(),
+                            out.name(renewed.name()),
+                            out.faint(&format!("valid until {}", day(renewed.not_after())))
+                        ),
+                    ) + &next(out, "run `opki dns publish` to replace its record")
+                },
+            );
             Ok(())
         }
         Ca::Revoke { target, yes } => {
@@ -248,7 +313,7 @@ fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
                     entry.cert.name(),
                     beneath.len()
                 );
-                if !confirm(&question)? {
+                if !ctx.term.confirm(&question)? {
                     return fail("nothing was revoked");
                 }
             }
@@ -260,7 +325,7 @@ fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
                 .chain(&beneath)
                 .map(|e| &e.cert)
                 .collect();
-            ctx.out(
+            ctx.say(
                 json!({ "revoked": all.iter().map(|c| cert_json(c)).collect::<Vec<_>>() }),
                 || {
                     let mut text = String::new();
@@ -275,12 +340,31 @@ fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
                     text.push_str("run `opki dns publish` to delete the record(s)\n");
                     text
                 },
+                |out| {
+                    let rows = all
+                        .iter()
+                        .map(|c| {
+                            vec![
+                                out.mark(Mark::Remove),
+                                c.role().to_string(),
+                                out.name(c.name()),
+                                out.faint(&c.key_id().short()),
+                            ]
+                        })
+                        .collect();
+                    format!(
+                        "{}{}\n{}",
+                        done(out, &format!("revoked {} certificate(s)", all.len())),
+                        out.table(&["", "", "", ""], rows),
+                        next(out, "run `opki dns publish` to delete the record(s)")
+                    )
+                },
             );
             Ok(())
         }
         Ca::List => {
             let entries = ctx.dir.entries()?;
-            ctx.out(
+            ctx.say(
                 json!(
                     entries
                         .iter()
@@ -304,6 +388,37 @@ fn ca_command(ctx: &Context, command: Ca) -> CliResult<()> {
                         ));
                     }
                     text
+                },
+                |out| {
+                    if entries.is_empty() {
+                        return format!("{} no certificates\n", out.mark(Mark::Other));
+                    }
+                    // a key id is said as far as names it: a certificate is
+                    // found by eight characters of it or more
+                    let now = OffsetDateTime::now_utc();
+                    let rows = entries
+                        .iter()
+                        .map(|e| {
+                            let c = &e.cert;
+                            let expires = day(c.not_after());
+                            vec![
+                                c.role().to_string(),
+                                out.name(c.name()),
+                                c.algorithm().to_string(),
+                                match c.not_after() {
+                                    end if end < now => out.bad(&format!("{expires} expired")),
+                                    end if end < now + time::Duration::days(30) => {
+                                        out.note(&format!("{expires} soon"))
+                                    }
+                                    _ => expires,
+                                },
+                                out.faint(&c.key_id().short()),
+                            ]
+                        })
+                        .collect();
+                    let table =
+                        out.table(&["role", "name", "algorithm", "expires", "key id"], rows);
+                    format!("{table}\n")
                 },
             );
             Ok(())
@@ -335,7 +450,7 @@ fn parent_key(parent: &Entry, path: Option<PathBuf>) -> CliResult<PrivateKey> {
 }
 
 fn created(ctx: &Context, cert: &Certificate, cert_path: &Path, key_path: Option<&Path>) {
-    ctx.out(
+    ctx.say(
         json!({ "created": cert_json(cert), "path": cert_path, "key_path": key_path }),
         || {
             let mut text = format!(
@@ -351,6 +466,30 @@ fn created(ctx: &Context, cert: &Certificate, cert_path: &Path, key_path: Option
             }
             text.push_str("run `opki dns publish` for it to take effect\n");
             text
+        },
+        |out| {
+            let mut rows = vec![
+                ("key id", cert.key_id().to_string()),
+                ("valid until", day(cert.not_after())),
+                ("certificate", cert_path.display().to_string()),
+            ];
+            if let Some(k) = key_path {
+                rows.push(("key", k.display().to_string()));
+            }
+            format!(
+                "{}{}\n{}",
+                done(
+                    out,
+                    &format!(
+                        "created {} {} for {}",
+                        cert.role(),
+                        out.name(cert.name()),
+                        cert.domain()
+                    )
+                ),
+                out.fields(rows),
+                next(out, "run `opki dns publish` for it to take effect")
+            )
         },
     );
 }
@@ -404,7 +543,11 @@ fn issue(
 
 fn cert_show(ctx: &Context, file: &Path) -> CliResult<()> {
     let cert = pki::read_cert(file)?;
-    ctx.out(cert_json(&cert), || cert_text(&cert));
+    ctx.say(
+        cert_json(&cert),
+        || cert_text(&cert),
+        |out| cert_rich(out, &cert),
+    );
     Ok(())
 }
 
@@ -424,7 +567,7 @@ fn csr(ctx: &Context, args: CsrArgs) -> CliResult<()> {
     };
     let request = ca::Request::new(&key, &args.name)?;
     std::fs::write(&output, request.to_pem()).map_err(|e| format!("{}: {e}", output.display()))?;
-    ctx.out(
+    ctx.say(
         json!({ "name": args.name, "key_id": key.key_id(), "algorithm": key.algorithm(), "key_path": key_path, "key_generated": generated, "request_path": output }),
         || {
             format!(
@@ -433,6 +576,23 @@ fn csr(ctx: &Context, args: CsrArgs) -> CliResult<()> {
                 key_path.display(),
                 output.display(),
                 key.key_id()
+            )
+        },
+        |out| {
+            format!(
+                "{}{}\n{}",
+                done(out, &format!("wrote request {}", out.name(&output.display().to_string()))),
+                out.fields(vec![
+                    (
+                        if generated { "generated key" } else { "using key" },
+                        key_path.display().to_string()
+                    ),
+                    ("key id", key.key_id().to_string()),
+                ]),
+                next(
+                    out,
+                    "send the request, not the key, to whoever issues your certificate"
+                )
             )
         },
     );
@@ -481,9 +641,20 @@ fn sign(ctx: &Context, args: SignArgs) -> CliResult<()> {
             } else {
                 std::fs::write(&path, envelope.to_json())
                     .map_err(|e| format!("{}: {e}", path.display()))?;
-                ctx.out(json!({ "signature_path": path, "key_id": envelope.key_id, "signed_at": timestamp(envelope.signed_at) }), || {
-                    format!("signed with key {}\nwrote {}\n", envelope.key_id, path.display())
-                });
+                ctx.say(
+                    json!({ "signature_path": path, "key_id": envelope.key_id, "signed_at": timestamp(envelope.signed_at) }),
+                    || format!("signed with key {}\nwrote {}\n", envelope.key_id, path.display()),
+                    |out| {
+                        format!(
+                            "{}{}\n",
+                            done(out, &format!("wrote {}", out.name(&path.display().to_string()))),
+                            out.fields(vec![
+                                ("signed with key", envelope.key_id.to_string()),
+                                ("signed at", timestamp(envelope.signed_at)),
+                            ])
+                        )
+                    },
+                );
             }
         }
     }
@@ -525,11 +696,51 @@ fn verified_json(v: &Verified) -> serde_json::Value {
     })
 }
 
+/// One signature and whether it holds, as a person reads it: a mark and
+/// what was signed, and under it who signed it, or why it does not hold.
+fn verified_rich(out: &Out, what: &str, result: &opki::Result<Verified>) -> String {
+    match result {
+        Ok(v) => format!(
+            "{} {}\n{}\n",
+            out.mark(Mark::Ok),
+            out.name(what),
+            indented(&out.fields(vec![
+                ("signed for", v.publisher.to_string()),
+                ("signed by", out.name(v.signer.name())),
+                ("signed at", timestamp(v.signed_at)),
+                ("signer key", v.signer.key_id().to_string()),
+                ("issuer", v.issuer.name().to_string()),
+                ("root", v.root.name().to_string()),
+            ]))
+        ),
+        Err(e) => format!(
+            "{} {}\n    {}\n",
+            out.mark(Mark::Failed),
+            out.name(what),
+            out.bad(&e.to_string())
+        ),
+    }
+}
+
+/// Lines, each two spaces further in: what is under a line that heads it.
+fn indented(text: &str) -> String {
+    text.lines()
+        .map(|line| format!("  {line}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Verify a file against the signature records its publisher has in DNS.
 async fn verify_published(ctx: &Context, args: &VerifyArgs, name: &str) -> CliResult<()> {
     let digest = read_input(&args.file)?;
     let resolver = resolver(&args.resolver)?;
-    let found = resolver.resolve_signed(&args.publisher, name).await?;
+    let found = ctx
+        .term
+        .doing(
+            &format!("looking up the signatures of {name} at {}", args.publisher),
+            resolver.resolve_signed(&args.publisher, name),
+        )
+        .await?;
     // a name has a record per build: the ones for this file are those over its digest
     let builds: Vec<&Signed> = found
         .records
@@ -561,7 +772,7 @@ async fn verify_published(ctx: &Context, args: &VerifyArgs, name: &str) -> CliRe
             Err(e) => json!({ "uri": signed.uri, "tags": signed.tags, "valid": false, "error": e.to_string(), "code": e.code() }),
         })
         .collect();
-    ctx.out(json!({ "valid": any_valid, "publisher": args.publisher, "name": name, "signatures": report }), || {
+    ctx.say(json!({ "valid": any_valid, "publisher": args.publisher, "name": name, "signatures": report }), || {
         let mut text = String::new();
         for (signed, r) in &results {
             match r {
@@ -577,6 +788,11 @@ async fn verify_published(ctx: &Context, args: &VerifyArgs, name: &str) -> CliRe
             }
         }
         text
+    }, |out| {
+        results
+            .iter()
+            .map(|(signed, r)| verified_rich(out, &signed.uri, r))
+            .collect()
     });
     if any_valid {
         Ok(())
@@ -638,7 +854,7 @@ async fn verify(ctx: &Context, args: VerifyArgs) -> CliResult<()> {
             Err(e) => json!({ "signature": path, "valid": false, "error": e.to_string(), "code": e.code() }),
         })
         .collect();
-    ctx.out(json!({ "valid": any_valid, "publisher": args.publisher, "signatures": report }), || {
+    ctx.say(json!({ "valid": any_valid, "publisher": args.publisher, "signatures": report }), || {
         let mut text = String::new();
         for (path, r) in &results {
             match r {
@@ -656,6 +872,11 @@ async fn verify(ctx: &Context, args: VerifyArgs) -> CliResult<()> {
             }
         }
         text
+    }, |out| {
+        results
+            .iter()
+            .map(|(path, r)| verified_rich(out, &path.display().to_string(), r))
+            .collect()
     });
     if any_valid {
         Ok(())
@@ -733,6 +954,36 @@ fn changes_text(changes: &[Change]) -> String {
     text
 }
 
+/// Changes to a zone as a person reads them: a row each, with a mark for
+/// what is written and what is deleted.
+fn changes_rich(out: &Out, changes: &[Change]) -> String {
+    if changes.is_empty() {
+        return format!(
+            "{} nothing to change  {}\n",
+            out.mark(Mark::Ok),
+            out.faint("the zone already matches")
+        );
+    }
+    let rows = changes
+        .iter()
+        .map(|c| match c {
+            Change::Upsert(set) => vec![
+                out.mark(Mark::Add),
+                out.good("upsert"),
+                set.name.to_string(),
+                out.faint(&format!("{} value(s), ttl {}", set.values.len(), set.ttl)),
+            ],
+            Change::Delete { name } => vec![
+                out.mark(Mark::Remove),
+                out.bad("delete"),
+                name.to_string(),
+                String::new(),
+            ],
+        })
+        .collect();
+    format!("{}\n", out.table(&["", "", "", ""], rows))
+}
+
 async fn backend(args: &BackendArgs, config: Option<&Config>) -> CliResult<Route53> {
     let name = args
         .backend
@@ -762,7 +1013,13 @@ async fn apply(
     yes: bool,
 ) -> CliResult<()> {
     if !ctx.json {
-        print!("{}", changes_text(changes));
+        print!(
+            "{}",
+            match ctx.term.is_rich() {
+                true => changes_rich(&ctx.term, changes),
+                false => changes_text(changes),
+            }
+        );
     }
     if changes.is_empty() {
         if ctx.json {
@@ -770,13 +1027,27 @@ async fn apply(
         }
         return Ok(());
     }
-    if !yes && !confirm("Apply these changes?")? {
+    if !yes && !ctx.term.confirm("Apply these changes?")? {
         return fail("nothing was changed");
     }
-    backend.apply(changes).await?;
-    ctx.out(
+    ctx.term
+        .doing(
+            &format!("applying {} change(s)", changes.len()),
+            backend.apply(changes),
+        )
+        .await?;
+    ctx.say(
         json!({ "changes": changes_json(changes), "applied": true }),
         || "applied; the provider reports the changes in sync\n".into(),
+        |out| {
+            done(
+                out,
+                &format!(
+                    "applied  {}",
+                    out.faint("the provider reports the changes in sync")
+                ),
+            )
+        },
     );
     Ok(())
 }
@@ -803,6 +1074,40 @@ fn trust_text(trust: &DomainTrust) -> String {
         timestamp(trust.fetched_at),
         timestamp(trust.expires_at)
     ));
+    text
+}
+
+/// A domain's trust as a person reads it: what it is, and its certificates
+/// under it.
+fn trust_rich(out: &Out, trust: &DomainTrust) -> String {
+    let mut rows = vec![
+        ("domain", out.name(&trust.domain.to_string())),
+        ("authority", trust.authority.to_string()),
+    ];
+    for id in &trust.roots {
+        rows.push(("root", id.to_string()));
+    }
+    rows.push(("fetched", timestamp(trust.fetched_at)));
+    rows.push(("expires", timestamp(trust.expires_at)));
+    let mut text = format!("{}\n", out.fields(rows));
+    let certs: Vec<Vec<String>> = trust
+        .certs
+        .iter()
+        .map(|cert| {
+            vec![
+                cert.role().to_string(),
+                out.name(cert.name()),
+                day(cert.not_after()),
+                out.faint(&cert.key_id().short()),
+            ]
+        })
+        .collect();
+    if !certs.is_empty() {
+        text.push_str(&format!(
+            "\n{}\n",
+            out.table(&["role", "name", "expires", "key id"], certs)
+        ));
+    }
     text
 }
 
@@ -886,8 +1191,15 @@ async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
             domain,
             resolver: args,
         } => {
-            let found = resolver(&args)?.resolve_repos(&domain).await?;
-            ctx.out(
+            let resolver = resolver(&args)?;
+            let found = ctx
+                .term
+                .doing(
+                    &format!("looking up the repositories of {domain}"),
+                    resolver.resolve_repos(&domain),
+                )
+                .await?;
+            ctx.say(
                 json!({ "domain": found.domain, "authority": found.authority, "repos": found.records, "expires_at": timestamp(found.expires_at) }),
                 || {
                     let mut text = String::new();
@@ -898,6 +1210,26 @@ async fn repo_command(ctx: &Context, command: RepoCommand) -> CliResult<()> {
                         text.push_str(&format!("{} publishes no repositories\n", found.domain));
                     }
                     text
+                },
+                |out| {
+                    if found.records.is_empty() {
+                        return format!(
+                            "{} {} publishes no repositories\n",
+                            out.mark(Mark::Other),
+                            found.domain
+                        );
+                    }
+                    let rows = found
+                        .records
+                        .iter()
+                        .map(|repo| {
+                            vec![
+                                out.name(&format!("{}/{}", found.domain, repo.name)),
+                                repo.uri.to_string(),
+                            ]
+                        })
+                        .collect();
+                    format!("{}\n", out.table(&["repository", "uri"], rows))
                 },
             );
             Ok(())
@@ -968,8 +1300,15 @@ async fn sig_command(ctx: &Context, command: Sig) -> CliResult<()> {
             name,
             resolver: args,
         } => {
-            let found = resolver(&args)?.resolve_signed(&domain, &name).await?;
-            ctx.out(
+            let resolver = resolver(&args)?;
+            let found = ctx
+                .term
+                .doing(
+                    &format!("looking up the signatures of {name} at {domain}"),
+                    resolver.resolve_signed(&domain, &name),
+                )
+                .await?;
+            ctx.say(
                 json!({ "domain": found.domain, "authority": found.authority, "name": name, "signed": found.records, "expires_at": timestamp(found.expires_at) }),
                 || {
                     let mut text = String::new();
@@ -989,6 +1328,40 @@ async fn sig_command(ctx: &Context, command: Sig) -> CliResult<()> {
                         text.push_str(&format!("{} publishes no signatures for {name:?}\n", found.domain));
                     }
                     text
+                },
+                |out| {
+                    if found.records.is_empty() {
+                        return format!(
+                            "{} {} publishes no signatures for {}\n",
+                            out.mark(Mark::Other),
+                            found.domain,
+                            out.name(&name)
+                        );
+                    }
+                    let each: Vec<String> = found
+                        .records
+                        .iter()
+                        .map(|signed| {
+                            let tags: Vec<String> = signed
+                                .tags
+                                .iter()
+                                .map(|(tag, value)| format!("{tag}={value}"))
+                                .collect();
+                            let mut rows = Vec::new();
+                            if !tags.is_empty() {
+                                rows.push(("tags", tags.join(" ")));
+                            }
+                            rows.push(("signed at", timestamp(signed.envelope.signed_at)));
+                            rows.push(("key", signed.envelope.key_id.to_string()));
+                            rows.push(("digest", signed.envelope.digest.to_string()));
+                            format!(
+                                "{}\n{}\n",
+                                out.name(&signed.uri.to_string()),
+                                indented(&out.fields(rows))
+                            )
+                        })
+                        .collect();
+                    each.join("\n")
                 },
             );
             Ok(())
@@ -1014,9 +1387,11 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
             // repositories and signatures are published on their own, and are
             // not this directory's
             let changes = dns::only_certificates(changes, config.authority());
-            ctx.out(json!({ "changes": changes_json(&changes) }), || {
-                changes_text(&changes)
-            });
+            ctx.say(
+                json!({ "changes": changes_json(&changes) }),
+                || changes_text(&changes),
+                |out| changes_rich(out, &changes),
+            );
             Ok(())
         }
         Dns::Publish {
@@ -1041,9 +1416,22 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
             resolver: args,
         } => {
             let resolver = resolver(&args)?;
-            let mut trust = resolver.resolve_roots(&domain).await?;
+            let mut trust = ctx
+                .term
+                .doing(
+                    &format!("looking up the roots of {domain}"),
+                    resolver.resolve_roots(&domain),
+                )
+                .await?;
             for id in &key_ids {
-                trust.merge(resolver.resolve_chain(&domain, id).await?)?;
+                let chain = ctx
+                    .term
+                    .doing(
+                        &format!("looking up the chain of {}", id.short()),
+                        resolver.resolve_chain(&domain, id),
+                    )
+                    .await?;
+                trust.merge(chain)?;
             }
             let upstream = format!("{:?}", resolver.upstream().await).to_lowercase();
             if let Some(path) = &output {
@@ -1054,12 +1442,30 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
                 std::fs::write(path, trust.roots_pem())
                     .map_err(|e| format!("{}: {e}", path.display()))?;
             }
-            ctx.out(json!({ "trust": trust, "upstream": upstream }), || {
-                format!(
-                    "{}resolved through the {upstream} resolver(s), validated locally\n",
-                    trust_text(&trust)
-                )
-            });
+            ctx.say(
+                json!({ "trust": trust, "upstream": upstream }),
+                || {
+                    format!(
+                        "{}resolved through the {upstream} resolver(s), validated locally\n",
+                        trust_text(&trust)
+                    )
+                },
+                |out| {
+                    let mut text = trust_rich(out, &trust);
+                    for (what, path) in [("snapshot", &output), ("roots", &roots_pem)] {
+                        if let Some(path) = path {
+                            text.push_str(&done(
+                                out,
+                                &format!("wrote the {what} to {}", path.display()),
+                            ));
+                        }
+                    }
+                    text + &next(
+                        out,
+                        &format!("resolved through the {upstream} resolver(s), validated locally"),
+                    )
+                },
+            );
             Ok(())
         }
         Dns::Refresh {
@@ -1070,17 +1476,36 @@ async fn dns_command(ctx: &Context, command: Dns) -> CliResult<()> {
                 .map_err(|e| format!("{}: {e}", snapshot.display()))?;
             let old = DomainTrust::from_json(&text)
                 .map_err(|e| format!("{}: {e}", snapshot.display()))?;
-            let fresh = resolver(&args)?.refresh(&old).await?;
+            let resolver = resolver(&args)?;
+            let fresh = ctx
+                .term
+                .doing(
+                    &format!("looking up {} again", old.domain),
+                    resolver.refresh(&old),
+                )
+                .await?;
             pki::replace(&snapshot, &fresh.to_json())?;
             let dropped: Vec<&Certificate> = old
                 .certs
                 .iter()
                 .filter(|c| fresh.cert(&c.key_id()).is_none())
                 .collect();
-            ctx.out(json!({ "trust": fresh, "dropped": dropped.iter().map(|c| cert_json(c)).collect::<Vec<_>>() }), || {
+            ctx.say(json!({ "trust": fresh, "dropped": dropped.iter().map(|c| cert_json(c)).collect::<Vec<_>>() }), || {
                 let mut text = trust_text(&fresh);
                 for c in &dropped {
                     text.push_str(&format!("dropped {} {:?} ({}): no longer published\n", c.role(), c.name(), c.key_id()));
+                }
+                text
+            }, |out| {
+                let mut text = trust_rich(out, &fresh);
+                for c in &dropped {
+                    text.push_str(&format!(
+                        "{} dropped {} {}  {}\n",
+                        out.mark(Mark::Remove),
+                        c.role(),
+                        out.name(c.name()),
+                        out.faint("no longer published")
+                    ));
                 }
                 text
             });

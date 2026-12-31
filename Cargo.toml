@@ -24,13 +24,17 @@ dns = ["dep:hickory-resolver", "dep:tokio", "dep:critical-section"]
 route53 = ["dep:aws-config", "dep:aws-sdk-route53", "dep:tokio"]
 # Everything only the `opki` binary needs. Library consumers can opt out with
 # `default-features = false` and not pull in clap et al.
-cli = ["dns", "route53", "dep:clap", "dep:pelz"]
+cli = ["dns", "route53", "dep:clap", "dep:pelz", "dep:lipgloss", "dep:indicatif", "dep:dialoguer"]
 
 [dependencies]
 clap = { version = "4", features = ["derive", "env"], optional = true }
 # What the command line shares with the other tools: help colours, logging,
 # output, prompts, and evaluating `opki.pkl`.
 pelz = { git = "https://github.com/platform-engineering-labs/pelz", tag = "v0.2.0", features = ["cli"], optional = true }
+# How the command line is laid out for a person at a terminal, as `ops` is.
+lipgloss = { package = "charmed-lipgloss", version = "0.3.0", optional = true }
+indicatif = { version = "0.18.6", optional = true }
+dialoguer = { version = "0.12.1", optional = true }
 aws-lc-rs = "1"
 thiserror = "2.0.21"
 hex = "0.4.3"

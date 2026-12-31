@@ -3,6 +3,26 @@
 Notable changes to opki, newest first. Versions follow [semantic versioning](https://semver.org); while
 the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Changed, in what `opki` says to a person at a terminal. What it says to a pipe or a file, and
+with `--json`, is as it was.
+
+- **What is said is laid out to be read, as `ops` lays it out:** a step that finished is
+  `✓` and what it was, tables have no borders and their headers are faint, a certificate's
+  name is bold, and what to do next is under what was done.
+- **`opki ca list`** says the day a certificate ends and the part of its key id that names
+  it, and marks one that has ended or ends within thirty days.
+- **Changes to a zone** are a row each, `+ upsert` or `− delete`.
+- **`opki verify`** says `✓` or `✗` for each signature, with who signed it or why it does not
+  hold under it.
+- **What takes time is shown while it is done:** a spinner for a lookup and for applying
+  changes, which gives way to a line that says it was done and how long it took.
+- **An error** is a headline with the detail in under it.
+- **A question** is asked as the rest is said.
+- Marks have ASCII forms where the terminal's locale is not UTF-8, and nothing is said by
+  color alone: with `NO_COLOR` set the layout is the same without it.
+
 ## v0.5.0 - 2026-12-28
 
 - **The records of a PKI are published with a TTL of an hour** where none is said: it was five

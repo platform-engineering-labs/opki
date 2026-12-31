@@ -1,5 +1,5 @@
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
-use pelz::cli::{Output, styles};
+use pelz::cli::styles;
 use std::{net::IpAddr, path::PathBuf};
 
 mod cli;
@@ -440,9 +440,10 @@ fn main() {
     let ctx = cli::commands::Context {
         dir: cli::pki::PkiDir::new(cli.dir),
         json: cli.json,
+        term: cli::out::Out::new(cli.json),
     };
     if let Err(err) = runtime.block_on(cli::commands::run(&ctx, command)) {
-        Output::new(cli.json).error(&err, None);
+        ctx.term.failed(&err);
         std::process::exit(1);
     }
 }

@@ -2,6 +2,7 @@
 
 pub mod commands;
 pub mod config;
+pub mod out;
 pub mod pki;
 
 pub type CliError = Box<dyn std::error::Error + Send + Sync>;
