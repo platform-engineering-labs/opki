@@ -132,7 +132,7 @@ jobs:
             ops opkg info "$archive"
             ops opkg contents "$archive"
             # whole, and signed by a key the publisher's DNS vouches for
-            ops opkg validate "$archive"
+            ops opkg verify "$archive"
           done
       - name: The signing key is not left behind
         if: always()
