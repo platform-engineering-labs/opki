@@ -73,39 +73,6 @@ jobs:
           OPKI_REQUIRE_OPENSSL: "1"
       - run: cargo test --no-default-features
 
-  build:
-    needs: verify
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - os: macos-latest
-            target: aarch64-apple-darwin
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release-${{ matrix.target }}
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Package
-        run: |
-          name="opki-$VERSION-${{ matrix.target }}"
-          mkdir "$name"
-          cp "target/${{ matrix.target }}/release/opki" README.md LICENSE "$name/"
-          "$name/opki" --version
-          tar -czf "$name.tar.gz" "$name"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: opki-${{ matrix.target }}
-          path: opki-*.tar.gz
-          if-no-files-found: error
-
   # opki as an Orbital package, for each platform Orbital has: built on a
   # machine of that platform, and packaged and signed with `ops`, which the
   # setup-orbital action provides.
@@ -179,7 +146,7 @@ jobs:
   # The packages, published to the Orbital repository, once everything that
   # is released has been built.
   publish:
-    needs: [build, package]
+    needs: package
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -218,7 +185,7 @@ jobs:
           ops repo verify
 
   release:
-    needs: [build, publish]
+    needs: publish
     runs-on: ubuntu-latest
     permissions:
       contents: write # to create the tag and the release
@@ -226,26 +193,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: opki-*
-          path: dist
-          merge-multiple: true
-      - uses: actions/download-artifact@v8
-        with:
           pattern: opkg-*
           path: packages
           merge-multiple: true
-      - name: Checksums
-        working-directory: dist
-        run: |
-          sha256sum opki-*.tar.gz > SHA256SUMS
-          cat SHA256SUMS
       - name: Create the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "$VERSION" dist/* packages/*.opkg \
+          gh release create "$VERSION" packages/*.opkg \
             --target "${{ github.sha }}" \
             --title "$VERSION" \
             --generate-notes \

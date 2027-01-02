@@ -38,9 +38,6 @@ With [Orbital](https://github.com/platform-engineering-labs/orbitalv3), from the
 ops install opki
 ```
 
-Each release also has the program for Linux on x86-64 and macOS on arm64 as a `tar.gz`, on its
-[page](https://github.com/platform-engineering-labs/opki/releases).
-
 Or build it from source:
 
 ```sh
